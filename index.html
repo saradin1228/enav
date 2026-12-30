@@ -34,6 +34,10 @@
         if (!localStorage.getItem("siteData") && window.__ENAV_SEED__) {
           localStorage.setItem("siteData", JSON.stringify(window.__ENAV_SEED__));
         }
+        if (!localStorage.getItem("setData")) {
+          // 默认使用内置本地壁纸，避免外网随机壁纸超时导致“加载中”卡住
+          localStorage.setItem("setData", JSON.stringify({ backgroundType: 0, language: "zh-CN" }));
+        }
       } catch (e) {}
     })();
   </script>
