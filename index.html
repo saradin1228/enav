@@ -41,10 +41,30 @@
       } catch (e) {}
     })();
   </script>
-  <script type="module" crossorigin src="assets/index-LuKRJhFr.js?v=6"></script>
+  <script type="module" crossorigin src="assets/index-LuKRJhFr.js?v=7"></script>
   <link rel="stylesheet" crossorigin href="assets/index-Dv89rK4_.css">
   <link rel="manifest" href="manifest.webmanifest">
   <style id="enav-unified">
+    /* 纯黑极简视觉：无壁纸、无高斯模糊 */
+    html, html[theme], body, #app { background-color: #0a0b0d !important; }
+    .cover, .cover .gray { background: #0a0b0d !important; }
+    .cover .background { display: none !important; }
+    *, *::before, *::after {
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+    html, html[theme] {
+      --body-background-color: #0a0b0d !important;
+      --main-text-color: #e6e8ec !important;
+      --main-text-grey-color: #9aa1ab !important;
+      --main-text-hover-color: #ffffff !important;
+      --main-background-color: #121418 !important;
+      --main-background-light-color: #121418 !important;
+      --main-background-hover-color: #232830 !important;
+      --main-input-hover-color: #1a1d23 !important;
+      --main-box-shadow: 0 0 0 1px #1e232b !important;
+      --main-text-shadow: none !important;
+    }
     /* 搜索框与书签菜单同屏显示（box 状态）；时间日期已隐藏，菜单上移放大 */
     #main.main-box .date-time { display: none !important; }
     #main.main-box .search-input .all {
@@ -157,6 +177,12 @@
       opacity: 1;
     }
     .enav-collapse-btn[aria-expanded="false"] .enav-chev { transform: rotate(-45deg) translate(-2px, -2px); }
+    /* 纯黑极简：面板与卡片层次（无模糊、纯色） */
+    #main.main-box .search-input .all { background-color: #121418 !important; box-shadow: inset 0 0 0 1px #232830; }
+    #main.main-box > .main-box { background-color: #0d0f13 !important; box-shadow: inset 0 0 0 1px #1c2028; }
+    #main.main-box .shortcut-group { background-color: #121418 !important; box-shadow: inset 0 0 0 1px #1c2028 !important; }
+    #main.main-box .shortcut-item { background-color: #181c22 !important; box-shadow: inset 0 0 0 1px #232830 !important; }
+    #main.main-box .shortcut-item:hover { background-color: #222833 !important; }
     .enav-collapse-all {
       cursor: pointer;
       margin-right: 10px;
