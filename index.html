@@ -240,6 +240,47 @@
     #main .enav-folder-name { font-size: 14px; font-weight: 600; color: #e6e8ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     #main .enav-folder-count { font-size: 12px; color: #8d95a1; }
     #main .enav-folder-grip { flex: none; color: #535b68; font-size: 12px; letter-spacing: -2px; opacity: .8; }
+    /* 拖动文件夹到置顶分区的投放区 */
+    #enav-pin-dropzone {
+      position: fixed;
+      top: 90px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: min(620px, calc(100% - 60px));
+      display: none;
+      box-sizing: border-box;
+    }
+    body.enav-folder-dragging #enav-pin-dropzone { display: block; }
+    #enav-pin-dropzone .enav-pin-drop-inner {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      height: 56px;
+      border-radius: 12px;
+      border: 1px dashed #4a5363;
+      background: rgba(13, 15, 19, .96);
+      color: #aab1bc;
+      font-size: 13px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, .5);
+      transition: border-color .15s, background-color .15s, color .15s;
+    }
+    #enav-pin-dropzone.enav-drop-over .enav-pin-drop-inner {
+      border-color: #c9a25e;
+      background: rgba(201, 162, 94, .16);
+      color: #f3d9a5;
+    }
+    #enav-pin-dropzone .enav-pin-mark {
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #c9a25e;
+      color: #1a1409;
+      font-weight: 600;
+      font-size: 12px;
+    }
+    #main .shortcut-section.enav-pin-over { box-shadow: inset 0 0 0 2px #c9a25e; border-radius: 12px; }
+    #main .enav-folders.enav-unpin-over { box-shadow: inset 0 0 0 2px #c9a25e; border-radius: 12px; }
     /* 文件夹内容弹层 */
     #enav-folder-view {
       position: fixed;
@@ -402,7 +443,7 @@
   <script src="lib/iconfont.js" async></script>
   <script src="quick-search.js"></script>
   <script src="enav-groups.js?v=2"></script>
-  <script src="folders.js?v=2"></script>
+  <script src="folders.js?v=3"></script>
   <script src="sync-guard.js"></script>
 </body>
 

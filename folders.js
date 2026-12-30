@@ -24,6 +24,128 @@
     try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)); } catch (e) {}
   }
 
+  /* ---------- 置顶 / 取消置顶（直接更新应用状态仓库，自动持久化并触发云同步） ---------- */
+
+  function getSiteStore() {
+    try {
+      var app = document.getElementById("app").__vue_app__;
+      var gp = app && app.config && app.config.globalProperties;
+      var pinia = gp && gp.$pinia;
+      return pinia ? pinia._s.get("siteData") : null;
+    } catch (e) { return null; }
+  }
+
+  function setPinned(name, pinned) {
+    var store = getSiteStore();
+    if (!store || !Array.isArray(store.shortcutData)) return false;
+    var arr = store.shortcutData.slice();
+    var idx = -1;
+    for (var i = 0; i < arr.length; i++) {
+      if (arr[i] && arr[i].name === name) { idx = i; break; }
+    }
+    if (idx < 0) return false;
+    if (!!arr[idx].pinned === !!pinned) return true;
+    var g = Object.assign({}, arr[idx], { pinned: !!pinned });
+    var rest = arr.filter(function (_, i) { return i !== idx; });
+    if (pinned) {
+      var pinCount = 0;
+      for (var j = 0; j < rest.length; j++) if (rest[j].pinned) pinCount++;
+      rest.splice(pinCount, 0, g);
+    } else {
+      rest.push(g);
+    }
+    store.shortcutData = rest;
+    return true;
+  }
+
+  function ensurePinZone() {
+    var zone = document.getElementById("enav-pin-dropzone");
+    if (!zone) {
+      zone = document.createElement("div");
+      zone.id = "enav-pin-dropzone";
+      zone.innerHTML = '<div class="enav-pin-drop-inner"><span class="enav-pin-mark">置顶</span><span>拖到这里置顶分组（可放多个）</span></div>';
+      document.body.appendChild(zone);
+    }
+    return zone;
+  }
+
+  function clearOverlays() {
+    var els = document.querySelectorAll(".enav-pin-over, .enav-unpin-over, .enav-drop-over");
+    for (var i = 0; i < els.length; i++) els[i].classList.remove("enav-pin-over", "enav-unpin-over", "enav-drop-over");
+  }
+
+  function bindGlobalDrag() {
+    if (window.__enavPinDragBound) return;
+    window.__enavPinDragBound = true;
+    document.addEventListener("dragover", function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (isDraggingFolder) {
+        var zone = t.closest("#enav-pin-dropzone");
+        var pinSec = t.closest(".shortcut-section");
+        if (pinSec && !isPinnedSection(pinSec)) pinSec = null;
+        if (zone || pinSec) {
+          e.preventDefault();
+          try { e.dataTransfer.dropEffect = "move"; } catch (err) {}
+          if (zone) zone.classList.add("enav-drop-over");
+          if (pinSec) pinSec.classList.add("enav-pin-over");
+        }
+      } else {
+        var draggingGroup = document.querySelector("#main .shortcut-group.dragging");
+        if (!draggingGroup) return;
+        var sec = draggingGroup.closest(".shortcut-section");
+        if (!sec || !isPinnedSection(sec)) return;
+        var shelf = t.closest(".enav-folders");
+        if (shelf) {
+          e.preventDefault();
+          try { e.dataTransfer.dropEffect = "move"; } catch (err) {}
+          shelf.classList.add("enav-unpin-over");
+        }
+      }
+    }, true);
+    document.addEventListener("dragleave", function (e) {
+      var t = e.target;
+      if (!t || !t.classList) return;
+      if (t.id === "enav-pin-dropzone") t.classList.remove("enav-drop-over");
+      if (t.classList.contains("shortcut-section")) t.classList.remove("enav-pin-over");
+      if (t.classList.contains("enav-folders")) t.classList.remove("enav-unpin-over");
+    }, true);
+    document.addEventListener("drop", function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (isDraggingFolder) {
+        var zone = t.closest("#enav-pin-dropzone");
+        var pinSec = t.closest(".shortcut-section");
+        if (pinSec && !isPinnedSection(pinSec)) pinSec = null;
+        if (zone || pinSec) {
+          e.preventDefault();
+          e.stopPropagation();
+          var card = document.querySelector("#main .enav-folder.dragging");
+          var name = card ? card.getAttribute("data-name") : null;
+          if (name) setPinned(name, true);
+          clearOverlays();
+        }
+      } else {
+        var draggingGroup = document.querySelector("#main .shortcut-group.dragging");
+        if (!draggingGroup) return;
+        var sec = draggingGroup.closest(".shortcut-section");
+        var shelf = t.closest(".enav-folders");
+        if (shelf && sec && isPinnedSection(sec)) {
+          e.preventDefault();
+          e.stopPropagation();
+          var strong = draggingGroup.querySelector(".group-meta strong");
+          var nm = strong ? strong.textContent.trim() : null;
+          if (nm) setPinned(nm, false);
+          clearOverlays();
+        }
+      }
+    }, true);
+    document.addEventListener("dragend", function () {
+      document.body.classList.remove("enav-folder-dragging");
+      clearOverlays();
+    }, true);
+  }
+
   function isPinnedSection(sec) {
     var t = sec.querySelector(".section-title");
     var text = t ? t.textContent : sec.textContent;
@@ -242,6 +364,8 @@
       card.addEventListener("dragstart", function (e) {
         isDraggingFolder = true;
         card.classList.add("dragging");
+        document.body.classList.add("enav-folder-dragging");
+        ensurePinZone();
         try {
           e.dataTransfer.effectAllowed = "move";
           e.dataTransfer.setData("text/plain", name);
@@ -249,6 +373,8 @@
       });
       card.addEventListener("dragend", function () {
         card.classList.remove("dragging");
+        document.body.classList.remove("enav-folder-dragging");
+        clearOverlays();
         setTimeout(function () { isDraggingFolder = false; }, 50);
         persistOrder(container);
       });
@@ -330,6 +456,8 @@
   function start() {
     var main = document.getElementById("main");
     if (!main) { setTimeout(start, 400); return; }
+    ensurePinZone();
+    bindGlobalDrag();
     syncRegularSections();
     var obs = new MutationObserver(schedule);
     obs.observe(main, { childList: true, subtree: true });
