@@ -1149,6 +1149,14 @@ window._iconfont_svg_string_4182315='<svg><symbol id="icon-edit" viewBox="0 0 10
     return tiles.length;
   }
 
+  function findDomGroup(name) {
+    var gs = document.querySelectorAll("#main .shortcut-group");
+    for (var i = 0; i < gs.length; i++) {
+      if (getGroupName(gs[i]) === name) return gs[i];
+    }
+    return null;
+  }
+
   /* ---------- 文件夹视图 ---------- */
 
   function ensureModal() {
@@ -1430,10 +1438,10 @@ window._iconfont_svg_string_4182315='<svg><symbol id="icon-edit" viewBox="0 0 10
       card.addEventListener("click", function (e) {
         e.stopPropagation();
         if (isDraggingFolder) return;
-        openFolder(group, name);
+        openFolder(findDomGroup(name) || group, name);
       });
       card.addEventListener("keydown", function (e) {
-        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openFolder(group, name); }
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openFolder(findDomGroup(name) || group, name); }
       });
       card.addEventListener("dragstart", function (e) {
         isDraggingFolder = true;
@@ -1463,10 +1471,11 @@ window._iconfont_svg_string_4182315='<svg><symbol id="icon-edit" viewBox="0 0 10
     var names = Array.prototype.map.call(container.querySelectorAll(".enav-folder"), function (c) {
       return c.getAttribute("data-name");
     });
-    // 保留其他分区里已保存但我们没看到的顺序尾部
+    // 以当前显示顺序为准；把不在本分区（如置顶分组/已删除）的旧记录保留到尾部
+    var result = names.slice();
     var old = getOrder();
-    names.forEach(function (n) { if (old.indexOf(n) < 0) old.push(n); });
-    saveOrder(old);
+    old.forEach(function (n) { if (result.indexOf(n) < 0) result.push(n); });
+    saveOrder(result);
   }
 
   function bindContainerDnD(container) {
@@ -1503,9 +1512,34 @@ window._iconfont_svg_string_4182315='<svg><symbol id="icon-edit" viewBox="0 0 10
       if (!groupList) continue;
       sec.classList.add("enav-regular-section");
       var groups = Array.prototype.slice.call(groupList.querySelectorAll(":scope > .shortcut-group"));
-      var sig = groups.map(function (g) { return getGroupName(g) + ":" + getGroupCount(g); }).join("|");
+      var names = [];
+      var countMap = {};
+      var sigParts = [];
+      groups.forEach(function (g) {
+        var n = getGroupName(g);
+        if (!n) return;
+        names.push(n);
+        countMap[n] = getGroupCount(g);
+        sigParts.push(n + ":" + countMap[n]);
+      });
+      var sig = sigParts.join("|");
       var existing = sec.querySelector(".enav-folders");
-      if (existing && existing.getAttribute("data-sig") === sig) continue;
+      if (existing) {
+        var cards = Array.prototype.slice.call(existing.querySelectorAll(".enav-folder"));
+        var cardNames = cards.map(function (c) { return c.getAttribute("data-name"); });
+        var sameSet = cardNames.length === names.length && names.every(function (n) { return cardNames.indexOf(n) >= 0; });
+        if (sameSet) {
+          // 只有捷径数量变化（如移动捷径）：原地更新数量，绝不重建或打乱文件夹顺序
+          cards.forEach(function (card) {
+            var n = card.getAttribute("data-name");
+            var cnt = card.querySelector(".enav-folder-count");
+            var txt = countMap[n] + " 个捷径";
+            if (cnt && cnt.textContent !== txt) cnt.textContent = txt;
+          });
+          if (existing.getAttribute("data-sig") !== sig) existing.setAttribute("data-sig", sig);
+          continue;
+        }
+      }
       if (!existing) {
         existing = document.createElement("div");
         existing.className = "enav-folders";
