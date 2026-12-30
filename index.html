@@ -41,7 +41,7 @@
       } catch (e) {}
     })();
   </script>
-  <script type="module" crossorigin src="assets/index-LuKRJhFr.js?v=3"></script>
+  <script type="module" crossorigin src="assets/index-LuKRJhFr.js?v=4"></script>
   <link rel="stylesheet" crossorigin href="assets/index-Dv89rK4_.css">
   <link rel="manifest" href="manifest.webmanifest">
   <style id="enav-unified">
@@ -70,7 +70,12 @@
       margin-top: 8px !important;
       box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
     }
-    #main.main-box .search-input .suggestions { z-index: 2 !important; }
+    #main.main-box .search-input .suggestions {
+      z-index: 2 !important;
+      height: auto !important;
+      max-height: 45vh !important;
+      overflow-y: auto !important;
+    }
     #main.main-box .search-input .engine-choose { z-index: 3 !important; max-height: 62vh; overflow-y: auto; }
   </style>
 </head>
