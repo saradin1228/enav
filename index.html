@@ -48,7 +48,9 @@
     /* 纯黑极简视觉：无壁纸、无高斯模糊 */
     html, html[theme], body, #app { background-color: #0a0b0d !important; }
     .cover, .cover .gray { background: #0a0b0d !important; }
-    .cover .background { display: none !important; }
+    /* 不能 display:none：动画结束事件负责解除主界面的 pointer-events 锁定 */
+    .cover .background { opacity: 0 !important; }
+    #main { pointer-events: auto !important; }
     *, *::before, *::after {
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
