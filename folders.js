@@ -73,7 +73,7 @@
     });
     modal.querySelector(".efv-grid").addEventListener("click", function (e) {
       var item = e.target.closest ? e.target.closest(".efv-item") : null;
-      if (!item) return;
+      if (!item || !item.hasAttribute("data-idx")) return;
       var idx = parseInt(item.getAttribute("data-idx"), 10);
       var tile = currentTiles[idx];
       if (tile) tile.click();
@@ -127,6 +127,27 @@
       item.appendChild(nameSpan);
       grid.appendChild(item);
     });
+
+    var addTile = group.querySelector(".shortcut-item.add-card");
+    if (addTile) {
+      var addItem = document.createElement("div");
+      addItem.className = "efv-item efv-add";
+      addItem.title = "添加捷径到「" + name + "」";
+      var plus = document.createElement("span");
+      plus.className = "efv-add-plus";
+      plus.textContent = "+";
+      var addText = document.createElement("span");
+      addText.className = "efv-name";
+      addText.textContent = "添加捷径";
+      addItem.appendChild(plus);
+      addItem.appendChild(addText);
+      addItem.addEventListener("click", function (e) {
+        e.stopPropagation();
+        closeFolder();
+        setTimeout(function () { addTile.click(); }, 60);
+      });
+      grid.appendChild(addItem);
+    }
 
     modal.classList.add("show");
   }
