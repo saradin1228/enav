@@ -22,15 +22,32 @@
       ];
       var LOCAL = "assets/index-LuKRJhFr.js?v=8";
       function run(code) {
-        var blob = new Blob([code], { type: "text/javascript" });
-        var u = URL.createObjectURL(blob);
-        return import(u).then(function (m) { URL.revokeObjectURL(u); return m; }, function (e) { URL.revokeObjectURL(u); throw e; });
+        return new Promise(function (resolve, reject) {
+          try {
+            var classic = code;
+            var idx = classic.lastIndexOf("export default ");
+            if (idx >= 0 && idx > classic.length - 120) {
+              var tail = classic.slice(idx);
+              var m = tail.match(/^export default\s+([A-Za-z_$][\w$]*)\s*\(\s*\)\s*;?\s*$/);
+              if (!m) throw new Error("unexpected export format");
+              classic = classic.slice(0, idx) + m[1] + "();";
+            }
+            (new Function(classic))();
+            resolve();
+          } catch (e) { reject(e); }
+        });
       }
       function cache(code) { try { localStorage.setItem(VER, code); } catch (e) {} }
+      function whenReady() {
+        return new Promise(function (r) {
+          if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", r, { once: true });
+          else r();
+        });
+      }
       var cached = null;
       try { cached = localStorage.getItem(VER); } catch (e) {}
       if (cached && cached.length > 500000) {
-        run(cached).catch(function () {
+        whenReady().then(function () { return run(cached); }).catch(function () {
           try { localStorage.removeItem(VER); } catch (e) {}
           load();
         });
@@ -66,14 +83,14 @@
       function load() {
         fromCdn().then(function (code) {
           cache(code);
-          return run(code);
+          return whenReady().then(function () { return run(code); });
         }).catch(function () {
           return fetch(LOCAL, { mode: "cors" }).then(function (r) {
             if (!r.ok) throw new Error("http " + r.status);
             return r.text();
           }).then(function (code) {
             cache(code);
-            return run(code);
+            return whenReady().then(function () { return run(code); });
           });
         }).catch(function (err) {
           console.error("加载主程序失败：", err);
