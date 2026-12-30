@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="zh-CN" theme="light">
+
+<head>
+  <meta charset="UTF-8" />
+  <link rel="icon" type="image/png" href="favicon.png" />
+  <link rel="apple-touch-icon" href="icon/logo.png" />
+  <link rel="bookmark" href="icon/logo.png" />
+  <link rel="apple-touch-icon-precomposed" sizes="128x128" href="icon/logo.png" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ENavigation</title>
+  <meta name="apple-mobile-web-app-title" content="ENavigation" />
+  <meta name="author" content="EJianZQ" />
+  <meta name="keywords" content="ENavigation,导航,网站导航,主页,简约导航,起始页,navigation" />
+  <meta name="description" content="一个简约的起始页，支持自定义搜索引擎、自定义快捷方式、自定义壁纸以及云同步" />
+  <!-- HarmonyOS Sans -->
+  <link rel="stylesheet" href="https://s1.hdslb.com/bfs/static/jinkela/long/font/regular.css" />
+  <!-- IE Out -->
+  <script>
+    if (
+      /*@cc_on!@*/
+      false ||
+      (!!window.MSInputMethodContext && !!document.documentMode)
+    )
+      window.location.href =
+        "https://support.dmeng.net/upgrade-your-browser.html?referrer=" +
+        encodeURIComponent(window.location.href);
+  </script>
+  <!-- 首次访问时写入的示例书签数据（已有数据不覆盖） -->
+  <script src="seed.js"></script>
+  <script>
+    (function () {
+      try {
+        if (!localStorage.getItem("siteData") && window.__ENAV_SEED__) {
+          localStorage.setItem("siteData", JSON.stringify(window.__ENAV_SEED__));
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <script type="module" crossorigin src="assets/index-LuKRJhFr.js"></script>
+  <link rel="stylesheet" crossorigin href="assets/index-Dv89rK4_.css">
+  <link rel="manifest" href="manifest.webmanifest">
+</head>
+
+<body>
+  <div id="app"></div>
+  <script src="lib/iconfont.js" async></script>
+</body>
+
+</html>
