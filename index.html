@@ -126,6 +126,37 @@
     #enav-qres .enav-qname { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
     #enav-qres .enav-qgroup { font-size: 12px; padding: 2px 8px; border-radius: 999px; background-color: var(--main-background-color); white-space: nowrap; }
     #enav-qres .enav-qhost { margin-left: auto; font-size: 12px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    /* 分组收起 / 展开 */
+    #main .shortcut-group.enav-collapsed .shortcut-grid { display: none !important; }
+    #main .shortcut-group.enav-collapsed .group-header { margin-bottom: 0 !important; }
+    .enav-collapse-btn {
+      cursor: pointer;
+      width: 32px;
+      height: 32px;
+      padding: 0;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: none;
+      border-radius: 8px;
+      color: inherit;
+      background-color: transparent;
+      transition: background-color .2s;
+    }
+    .enav-collapse-btn:hover { background-color: #ffffff14; }
+    .enav-collapse-btn:active { transform: scale(.95); }
+    .enav-collapse-btn .enav-chev {
+      display: block;
+      width: 8px;
+      height: 8px;
+      border-right: 2px solid currentColor;
+      border-bottom: 2px solid currentColor;
+      transform: rotate(45deg) translate(-1px, -1px);
+      transition: transform .2s;
+      opacity: .75;
+    }
+    .enav-collapse-btn[aria-expanded="false"] .enav-chev { transform: rotate(-45deg) translate(-1px, -1px); }
   </style>
 </head>
 
@@ -133,6 +164,7 @@
   <div id="app"></div>
   <script src="lib/iconfont.js" async></script>
   <script src="quick-search.js"></script>
+  <script src="enav-groups.js"></script>
 </body>
 
 </html>
