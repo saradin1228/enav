@@ -53,13 +53,21 @@
       visibility: visible !important;
       pointer-events: auto !important;
     }
-    #main.main-box .search-input { transform: translateY(-43vh) !important; }
-    #main.main-box > .main-box { height: 80vh !important; margin-top: 24px !important; }
-    #main.main-box > .main-box .all-box .n-tab-pane .scrollbar { max-height: calc(80vh - 84px) !important; }
-    #main.main-box > .main-box .all-box .n-tab-pane.no-padding .scrollbar { max-height: calc(80vh - 44px) !important; }
+    /* 固定顶底定位：搜索框贴顶、面板贴下，任何窗口高度都不会重叠 */
+    #main.main-box .search-input { top: 20px !important; transform: none !important; }
+    #main.main-box > .main-box {
+      top: 82px !important;
+      bottom: 16px !important;
+      height: auto !important;
+      margin-top: 0 !important;
+      width: calc(100% - 32px) !important;
+      max-width: none !important;
+    }
+    #main.main-box > .main-box .all-box .n-tab-pane .scrollbar { max-height: calc(100vh - 182px) !important; }
+    #main.main-box > .main-box .all-box .n-tab-pane.no-padding .scrollbar { max-height: calc(100vh - 142px) !important; }
     /* 兼容曾点击过“展开”按钮的旧状态，保持与上面一致 */
-    #main.main-box > .main-box.big { height: 80vh !important; margin-top: 24px !important; }
-    #main.main-box > .main-box.big .all-box .n-tab-pane .scrollbar { max-height: calc(80vh - 84px) !important; }
+    #main.main-box > .main-box.big { top: 82px !important; bottom: 16px !important; height: auto !important; margin-top: 0 !important; }
+    #main.main-box > .main-box.big .all-box .n-tab-pane .scrollbar { max-height: calc(100vh - 182px) !important; }
     /* 同屏模式下隐藏多余的折叠按钮，常驻右下角设置入口 */
     #main.main-box .change-status { display: none !important; }
     #main.main-box .settings-shortcut { display: flex !important; }
