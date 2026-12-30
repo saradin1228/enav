@@ -92,7 +92,29 @@
     #main.main-box > .main-box.big .all-box .n-tab-pane .scrollbar { max-height: calc(100vh - 182px) !important; }
     /* 同屏模式下隐藏多余的折叠按钮，常驻右下角设置入口 */
     #main.main-box .change-status { display: none !important; }
-    #main.main-box .settings-shortcut { display: flex !important; }
+    /* 设置入口：固定在右上角，清晰可见 */
+    #main.main-box .settings-shortcut {
+      display: flex !important;
+      position: fixed !important;
+      top: 22px !important;
+      right: 22px !important;
+      left: auto !important;
+      bottom: auto !important;
+      width: 38px;
+      height: 38px;
+      align-items: center;
+      justify-content: center;
+      opacity: 1 !important;
+      z-index: 20 !important;
+      border-radius: 10px;
+      background-color: #181c22 !important;
+      box-shadow: inset 0 0 0 1px #2a303a;
+      color: #e6e8ec !important;
+      font-size: 20px !important;
+      cursor: pointer;
+      transition: background-color .2s;
+    }
+    #main.main-box .settings-shortcut:hover { background-color: #262c36 !important; }
     /* 点击搜索框不再跳转：联想词与搜索引擎选择在搜索框下方就地展开 */
     #main.main-box .search-input { z-index: 6; }
     #main.main-box .search-input .suggestions,
