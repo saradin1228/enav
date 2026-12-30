@@ -41,7 +41,7 @@
       } catch (e) {}
     })();
   </script>
-  <script type="module" crossorigin src="assets/index-LuKRJhFr.js?v=4"></script>
+  <script type="module" crossorigin src="assets/index-LuKRJhFr.js?v=5"></script>
   <link rel="stylesheet" crossorigin href="assets/index-Dv89rK4_.css">
   <link rel="manifest" href="manifest.webmanifest">
   <style id="enav-unified">
@@ -77,12 +77,53 @@
       overflow-y: auto !important;
     }
     #main.main-box .search-input .engine-choose { z-index: 3 !important; max-height: 62vh; overflow-y: auto; }
+    /* 更紧凑的书签网格：同屏可见更多网站 */
+    #main.main-box .shortcut-scroll { padding: 0 16px 14px; }
+    #main.main-box .shortcut-grid {
+      grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+      gap: 8px;
+      margin-top: 10px;
+    }
+    #main.main-box .shortcut-item { min-height: 48px; padding: 0 10px; gap: 8px; border-radius: 8px; font-size: 13px; }
+    #main.main-box .shortcut-icon { width: 20px; height: 20px; min-width: 20px; }
+    #main.main-box .shortcut-icon img { width: 18px; height: 18px; }
+    #main.main-box .shortcut-group { padding: 10px 12px; border-radius: 12px; }
+    #main.main-box .shortcut-section + .shortcut-section { margin-top: 12px; }
+    #main.main-box .group-list { gap: 8px; }
+    #main.main-box .group-meta { gap: 2px; }
+    #main.main-box .group-meta strong { font-size: 14px; }
+    /* 搜索框输入时直接匹配书签（不跳转、覆盖原翻译/联想下拉） */
+    body.enav-qs-open #main.main-box .search-input .suggestions { display: none !important; }
+    #enav-qres {
+      display: none;
+      position: fixed;
+      z-index: 30;
+      box-sizing: border-box;
+      max-height: 46vh;
+      overflow-y: auto;
+      padding: 8px;
+      border-radius: 16px;
+      color: var(--main-text-color);
+      background-color: var(--main-background-light-color);
+      -webkit-backdrop-filter: blur(30px) saturate(1.25);
+      backdrop-filter: blur(30px) saturate(1.25);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
+      font-size: 14px;
+    }
+    #enav-qres.show { display: block; }
+    #enav-qres .enav-qhead { padding: 4px 10px 6px; font-size: 12px; opacity: .62; }
+    #enav-qres .enav-qrow { cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border-radius: 10px; transition: background-color .15s; }
+    #enav-qres .enav-qrow:hover, #enav-qres .enav-qrow.active { background-color: var(--main-background-hover-color); color: var(--main-text-hover-color); }
+    #enav-qres .enav-qname { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 45%; }
+    #enav-qres .enav-qgroup { font-size: 12px; padding: 2px 8px; border-radius: 999px; background-color: var(--main-background-color); white-space: nowrap; }
+    #enav-qres .enav-qhost { margin-left: auto; font-size: 12px; opacity: .6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   </style>
 </head>
 
 <body>
   <div id="app"></div>
   <script src="lib/iconfont.js" async></script>
+  <script src="quick-search.js"></script>
 </body>
 
 </html>
