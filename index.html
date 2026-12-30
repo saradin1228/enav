@@ -9,8 +9,81 @@
   <link rel="apple-touch-icon-precomposed" sizes="128x128" href="icon/logo.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="preconnect" href="https://favicon.im" crossorigin />
-  <script type="module" crossorigin fetchpriority="high" src="assets/index-LuKRJhFr.js?v=8"></script>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://testingcf.jsdelivr.net" crossorigin />
   <title>ENavigation</title>
+  <script>
+    /* 主程序加载：优先进攻更快的 CDN 镜像并缓存到本机，失败则回退 GitHub Pages 本地文件 */
+    (function () {
+      var VER = "enavAppJs_8";
+      var CDN = [
+        "https://cdn.jsdelivr.net/gh/saradin1228/enav@5f23738/assets/index-LuKRJhFr.js",
+        "https://testingcf.jsdelivr.net/gh/saradin1228/enav@5f23738/assets/index-LuKRJhFr.js"
+      ];
+      var LOCAL = "assets/index-LuKRJhFr.js?v=8";
+      function run(code) {
+        var blob = new Blob([code], { type: "text/javascript" });
+        var u = URL.createObjectURL(blob);
+        return import(u).then(function (m) { URL.revokeObjectURL(u); return m; }, function (e) { URL.revokeObjectURL(u); throw e; });
+      }
+      function cache(code) { try { localStorage.setItem(VER, code); } catch (e) {} }
+      var cached = null;
+      try { cached = localStorage.getItem(VER); } catch (e) {}
+      if (cached && cached.length > 500000) {
+        run(cached).catch(function () {
+          try { localStorage.removeItem(VER); } catch (e) {}
+          load();
+        });
+        return;
+      }
+      function fromCdn() {
+        return new Promise(function (resolve, reject) {
+          var ok = false, failed = 0;
+          var ctrls = [];
+          CDN.forEach(function (url) {
+            var c = new AbortController();
+            ctrls.push(c);
+            function fail() {
+              if (ok) return;
+              failed++;
+              if (failed >= CDN.length) reject(new Error("cdn failed"));
+            }
+            var timer = setTimeout(function () { try { c.abort(); } catch (e) {} fail(); }, 15000);
+            fetch(url, { signal: c.signal, mode: "cors" }).then(function (r) {
+              if (!r.ok) throw new Error("http " + r.status);
+              return r.text();
+            }).then(function (t) {
+              if (ok) return;
+              clearTimeout(timer);
+              if (!t || t.length < 500000) throw new Error("bad size");
+              ok = true;
+              ctrls.forEach(function (cc) { try { cc.abort(); } catch (e) {} });
+              resolve(t);
+            }).catch(function () { clearTimeout(timer); fail(); });
+          });
+        });
+      }
+      function load() {
+        fromCdn().then(function (code) {
+          cache(code);
+          return run(code);
+        }).catch(function () {
+          return fetch(LOCAL, { mode: "cors" }).then(function (r) {
+            if (!r.ok) throw new Error("http " + r.status);
+            return r.text();
+          }).then(function (code) {
+            cache(code);
+            return run(code);
+          });
+        }).catch(function (err) {
+          console.error("加载主程序失败：", err);
+          var tip = document.querySelector("#loading .tip");
+          if (tip) tip.textContent = "加载失败，请刷新重试";
+        });
+      }
+      load();
+    })();
+  </script>
   <meta name="apple-mobile-web-app-title" content="ENavigation" />
   <meta name="author" content="EJianZQ" />
   <meta name="keywords" content="ENavigation,导航,网站导航,主页,简约导航,起始页,navigation" />
