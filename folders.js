@@ -402,7 +402,21 @@
       item.className = "efv-item";
       item.setAttribute("data-idx", idx);
       item.setAttribute("draggable", "true");
-      item.title = (tile.querySelector(".name") ? tile.querySelector(".name").textContent.trim() : "") + "（点击打开，拖动到其他分组）";
+      item.title = (tile.querySelector(".name") ? tile.querySelector(".name").textContent.trim() : "") + "（点击打开 · 拖动到其他分组 · 右键编辑/删除）";
+      // 右键转发给原隐藏捷径，复用应用原生的“编辑 / 删除”菜单与确认弹窗
+      item.addEventListener("contextmenu", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        try {
+          tile.dispatchEvent(new MouseEvent("contextmenu", {
+            bubbles: true,
+            cancelable: true,
+            view: window,
+            clientX: e.clientX,
+            clientY: e.clientY
+          }));
+        } catch (err) {}
+      });
       item.addEventListener("dragstart", function (e) {
         var scName = tile.querySelector(".name") ? tile.querySelector(".name").textContent.trim() : "";
         var sc = null;
