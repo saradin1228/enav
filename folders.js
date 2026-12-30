@@ -12,6 +12,7 @@
   var modal = null;
   var currentTiles = [];
   var isDraggingFolder = false;
+  var movedActions = null;
 
   function getOrder() {
     try {
@@ -84,11 +85,30 @@
         closeFolder();
       }
     }, true);
+    // 在文件夹弹层里点了原分组菜单（编辑/置顶/删除）或加号后，收起弹层让应用弹窗显示
+    document.addEventListener("click", function (e) {
+      if (!modal || !modal.classList.contains("show")) return;
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest(".n-dropdown-option")) {
+        setTimeout(closeFolder, 120);
+      } else if (t.closest("#enav-folder-view .efv-group-actions .group-action-btn:not(.more)")) {
+        setTimeout(closeFolder, 80);
+      }
+    }, true);
     return modal;
   }
 
   function openFolder(group, name) {
     ensureModal();
+    if (movedActions) closeFolder();
+    // 把原分组标题栏的操作按钮（⋯ 编辑/置顶/删除分组）临时移到弹层标题栏，保留原有事件
+    var actions = group.querySelector(":scope > .group-header > .group-actions");
+    if (actions) {
+      movedActions = { el: actions, parent: actions.parentElement, next: actions.nextElementSibling };
+      actions.classList.add("efv-group-actions");
+      modal.querySelector(".efv-head").insertBefore(actions, modal.querySelector("#efv-close"));
+    }
     var tiles = Array.prototype.slice.call(group.querySelectorAll(".shortcut-item:not(.add-card)"));
     currentTiles = tiles;
     var titleEl = modal.querySelector(".efv-title");
@@ -153,6 +173,15 @@
   }
 
   function closeFolder() {
+    if (movedActions) {
+      var m = movedActions;
+      movedActions = null;
+      m.el.classList.remove("efv-group-actions");
+      if (m.parent) {
+        if (m.next && m.next.parentElement === m.parent) m.parent.insertBefore(m.el, m.next);
+        else m.parent.appendChild(m.el);
+      }
+    }
     if (modal) modal.classList.remove("show");
   }
 
