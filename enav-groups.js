@@ -39,10 +39,52 @@
     else collapsed[name] = true;
     save();
     applyGroup(group, name, btn);
+    updateAllLabel();
+  }
+
+  function allNames() {
+    var names = [];
+    var groups = document.querySelectorAll("#main .shortcut-group");
+    for (var i = 0; i < groups.length; i++) {
+      var n = groupName(groups[i]);
+      if (n && names.indexOf(n) < 0) names.push(n);
+    }
+    return names;
+  }
+
+  function updateAllLabel() {
+    var btn = document.querySelector(".enav-collapse-all");
+    if (!btn) return;
+    var names = allNames();
+    var allCollapsed = names.length > 0 && names.every(function (n) { return !!collapsed[n]; });
+    btn.textContent = allCollapsed ? "全部展开" : "全部收起";
+  }
+
+  function ensureToolbarButton() {
+    var toolbar = document.querySelector("#main .shortcut-toolbar");
+    if (!toolbar || toolbar.querySelector(".enav-collapse-all")) return;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "enav-collapse-all";
+    btn.textContent = "全部收起";
+    btn.addEventListener("click", function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var names = allNames();
+      var allCollapsed = names.length > 0 && names.every(function (n) { return !!collapsed[n]; });
+      names.forEach(function (n) {
+        if (allCollapsed) delete collapsed[n];
+        else collapsed[n] = true;
+      });
+      save();
+      ensureButtons();
+    });
+    toolbar.insertBefore(btn, toolbar.firstChild);
   }
 
   function ensureButtons() {
     scheduled = false;
+    ensureToolbarButton();
     var groups = document.querySelectorAll("#main .shortcut-group");
     for (var i = 0; i < groups.length; i++) {
       var group = groups[i];
@@ -81,6 +123,7 @@
       actions.insertBefore(btn, actions.firstChild);
       applyGroup(group, name, btn);
     }
+    updateAllLabel();
   }
 
   function schedule() {

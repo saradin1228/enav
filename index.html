@@ -131,32 +131,45 @@
     #main .shortcut-group.enav-collapsed .group-header { margin-bottom: 0 !important; }
     .enav-collapse-btn {
       cursor: pointer;
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       padding: 0;
       flex: none;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      border: none;
+      border: 1px solid rgba(255, 255, 255, .22);
       border-radius: 8px;
       color: inherit;
-      background-color: transparent;
-      transition: background-color .2s;
+      background-color: rgba(255, 255, 255, .1);
+      transition: background-color .2s, transform .15s;
     }
-    .enav-collapse-btn:hover { background-color: #ffffff14; }
+    .enav-collapse-btn:hover { background-color: rgba(255, 255, 255, .24); }
     .enav-collapse-btn:active { transform: scale(.95); }
     .enav-collapse-btn .enav-chev {
       display: block;
-      width: 8px;
-      height: 8px;
-      border-right: 2px solid currentColor;
-      border-bottom: 2px solid currentColor;
-      transform: rotate(45deg) translate(-1px, -1px);
+      width: 11px;
+      height: 11px;
+      border-right: 2.5px solid currentColor;
+      border-bottom: 2.5px solid currentColor;
+      transform: rotate(45deg) translate(-2px, -2px);
       transition: transform .2s;
-      opacity: .75;
+      opacity: 1;
     }
-    .enav-collapse-btn[aria-expanded="false"] .enav-chev { transform: rotate(-45deg) translate(-1px, -1px); }
+    .enav-collapse-btn[aria-expanded="false"] .enav-chev { transform: rotate(-45deg) translate(-2px, -2px); }
+    .enav-collapse-all {
+      cursor: pointer;
+      margin-right: 10px;
+      height: 34px;
+      padding: 0 14px;
+      border: 1px solid rgba(255, 255, 255, .22);
+      border-radius: 10px;
+      color: inherit;
+      background-color: rgba(255, 255, 255, .1);
+      font-size: 13px;
+      transition: background-color .2s;
+    }
+    .enav-collapse-all:hover { background-color: rgba(255, 255, 255, .24); }
   </style>
 </head>
 
@@ -164,7 +177,7 @@
   <div id="app"></div>
   <script src="lib/iconfont.js" async></script>
   <script src="quick-search.js"></script>
-  <script src="enav-groups.js"></script>
+  <script src="enav-groups.js?v=2"></script>
 </body>
 
 </html>
