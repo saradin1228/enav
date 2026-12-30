@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ENavigation 云同步配置</title>
+<style>
+  body { font-family: "Microsoft YaHei", sans-serif; background: #1f2430; color: #e6e8ee; display: flex; min-height: 100vh; margin: 0; align-items: center; justify-content: center; }
+  .card { width: min(560px, 90vw); background: #2a3140; border-radius: 14px; padding: 28px 32px; box-shadow: 0 12px 40px rgba(0,0,0,.35); }
+  h1 { font-size: 20px; margin: 0 0 12px; }
+  p { font-size: 14px; line-height: 1.7; opacity: .9; }
+  .ok { color: #6ee7a8; }
+  .err { color: #ff8f8f; word-break: break-all; }
+  a.btn { display: inline-block; margin-top: 16px; padding: 9px 18px; border-radius: 10px; background: #4f7cff; color: #fff; text-decoration: none; font-size: 14px; }
+  code { background: #1a1f29; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>ENavigation 云同步配置</h1>
+  <p id="status">正在配置…</p>
+  <a class="btn" href="/enav/">打开起始页</a>
+</div>
+<script>
+(function () {
+  var statusEl = document.getElementById("status");
+  function setStatus(html, cls) {
+    statusEl.className = cls || "";
+    statusEl.innerHTML = html;
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  var params = new URLSearchParams(location.hash.slice(1));
+  var token = params.get("token") || "";
+  var gist = params.get("gist") || "";
+  // 立即清掉地址栏里的参数，避免留在历史记录中
+  try {
+    history.replaceState(null, "", location.pathname);
+  } catch (e) {}
+
+  if (!token || !gist) {
+    setStatus("缺少参数：请通过带 token 与 gist 的专用链接打开本页。", "err");
+    return;
+  }
+
+  var EXCL = ["githubToken", "gistId", "autoSync", "hasSynced"];
+  var setData = {};
+  var siteData = {};
+  try {
+    setData = JSON.parse(localStorage.getItem("setData") || "{}") || {};
+    siteData = JSON.parse(localStorage.getItem("siteData") || "{}") || {};
+  } catch (e) {}
+
+  setData.githubToken = token;
+  setData.gistId = gist;
+  setData.autoSync = true;
+  setData.hasSynced = true;
+  try {
+    localStorage.setItem("setData", JSON.stringify(setData));
+  } catch (e) {
+    setStatus("写入本地配置失败：" + esc(e.message), "err");
+    return;
+  }
+
+  var settings = {};
+  Object.keys(setData).forEach(function (k) {
+    if (EXCL.indexOf(k) < 0) settings[k] = setData[k];
+  });
+  var payload = {
+    todoData: siteData.todoData || [],
+    noteData: siteData.noteData || [],
+    shortcutData: siteData.shortcutData || [],
+    searchHistory: siteData.searchHistory || [],
+    settings: settings
+  };
+  var groups = payload.shortcutData.length;
+  var count = 0;
+  payload.shortcutData.forEach(function (g) {
+    count += (g.shortcuts || []).length;
+  });
+
+  setStatus("本地配置已写入，正在上传 " + groups + " 组 / " + count + " 个书签到 Gist…");
+
+  fetch("https://api.github.com/gists/" + encodeURIComponent(gist), {
+    method: "PATCH",
+    headers: {
+      Authorization: "Bearer " + token,
+      Accept: "application/vnd.github+json",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ files: { "enavigation.json": { content: JSON.stringify(payload, null, 2) } } })
+  })
+    .then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok) throw new Error(j.message || "HTTP " + r.status);
+        return j;
+      });
+    })
+    .then(function () {
+      setStatus(
+        '<span class="ok">配置成功</span>：本次上传 <b>' + groups + "</b> 组 / <b>" + count + "</b> 个书签；" +
+          "Gist <code>" + esc(gist) + "</code>；自动同步已开启。<br>回到起始页后，任何增删改会在约 3 秒后自动上传到云端。",
+        "ok"
+      );
+    })
+    .catch(function (err) {
+      setStatus(
+        "本机已保存配置，但首次上传失败：" + esc(err.message) +
+          "。<br>请稍后回到起始页，在 设置 → 其他设置 → 云同步 里点击「上传到云端」重试。",
+        "err"
+      );
+    });
+})();
+</script>
+</body>
+</html>
