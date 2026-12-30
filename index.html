@@ -45,20 +45,21 @@
   <link rel="stylesheet" crossorigin href="assets/index-Dv89rK4_.css">
   <link rel="manifest" href="manifest.webmanifest">
   <style id="enav-unified">
-    /* 搜索框与书签菜单同屏显示（box 状态） */
-    #main.main-box .date-time .hitokoto { display: none !important; }
-    #main.main-box .date-time { transform: translateY(-39vh) !important; }
+    /* 搜索框与书签菜单同屏显示（box 状态）；时间日期已隐藏，菜单上移放大 */
+    #main.main-box .date-time { display: none !important; }
     #main.main-box .search-input .all {
       opacity: 1 !important;
       width: 100% !important;
       visibility: visible !important;
       pointer-events: auto !important;
     }
-    #main.main-box .search-input { transform: translateY(-27vh) !important; }
-    /* 兼容曾点击过“展开”按钮的旧状态，避免面板变大盖住搜索框 */
-    #main.main-box > .main-box.big { height: 64vh !important; margin-top: 20vh !important; }
-    #main.main-box > .main-box.big .all-box .n-tab-pane .scrollbar { max-height: calc(64vh - 84px) !important; }
-    #main.main-box .date-time.hidden { transform: translateY(-39vh) !important; opacity: 1 !important; }
+    #main.main-box .search-input { transform: translateY(-43vh) !important; }
+    #main.main-box > .main-box { height: 80vh !important; margin-top: 24px !important; }
+    #main.main-box > .main-box .all-box .n-tab-pane .scrollbar { max-height: calc(80vh - 84px) !important; }
+    #main.main-box > .main-box .all-box .n-tab-pane.no-padding .scrollbar { max-height: calc(80vh - 44px) !important; }
+    /* 兼容曾点击过“展开”按钮的旧状态，保持与上面一致 */
+    #main.main-box > .main-box.big { height: 80vh !important; margin-top: 24px !important; }
+    #main.main-box > .main-box.big .all-box .n-tab-pane .scrollbar { max-height: calc(80vh - 84px) !important; }
     /* 同屏模式下隐藏多余的折叠按钮，常驻右下角设置入口 */
     #main.main-box .change-status { display: none !important; }
     #main.main-box .settings-shortcut { display: flex !important; }
