@@ -12,95 +12,7 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
   <link rel="preconnect" href="https://testingcf.jsdelivr.net" crossorigin />
   <title>ENavigation</title>
-  <script>
-    /* 主程序加载：优先进攻更快的 CDN 镜像并缓存到本机，失败则回退 GitHub Pages 本地文件 */
-    (function () {
-      var VER = "enavAppJs_8";
-      var CDN = [
-        "https://cdn.jsdelivr.net/gh/saradin1228/enav@5f23738/assets/index-LuKRJhFr.js",
-        "https://testingcf.jsdelivr.net/gh/saradin1228/enav@5f23738/assets/index-LuKRJhFr.js"
-      ];
-      var LOCAL = "assets/index-LuKRJhFr.js?v=8";
-      function run(code) {
-        return new Promise(function (resolve, reject) {
-          try {
-            var classic = code;
-            var idx = classic.lastIndexOf("export default ");
-            if (idx >= 0 && idx > classic.length - 120) {
-              var tail = classic.slice(idx);
-              var m = tail.match(/^export default\s+([A-Za-z_$][\w$]*)\s*\(\s*\)\s*;?\s*$/);
-              if (!m) throw new Error("unexpected export format");
-              classic = classic.slice(0, idx) + m[1] + "();";
-            }
-            (new Function(classic))();
-            resolve();
-          } catch (e) { reject(e); }
-        });
-      }
-      function cache(code) { try { localStorage.setItem(VER, code); } catch (e) {} }
-      function whenReady() {
-        return new Promise(function (r) {
-          if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", r, { once: true });
-          else r();
-        });
-      }
-      var cached = null;
-      try { cached = localStorage.getItem(VER); } catch (e) {}
-      if (cached && cached.length > 500000) {
-        whenReady().then(function () { return run(cached); }).catch(function () {
-          try { localStorage.removeItem(VER); } catch (e) {}
-          load();
-        });
-        return;
-      }
-      function fromCdn() {
-        return new Promise(function (resolve, reject) {
-          var ok = false, failed = 0;
-          var ctrls = [];
-          CDN.forEach(function (url) {
-            var c = new AbortController();
-            ctrls.push(c);
-            function fail() {
-              if (ok) return;
-              failed++;
-              if (failed >= CDN.length) reject(new Error("cdn failed"));
-            }
-            var timer = setTimeout(function () { try { c.abort(); } catch (e) {} fail(); }, 15000);
-            fetch(url, { signal: c.signal, mode: "cors" }).then(function (r) {
-              if (!r.ok) throw new Error("http " + r.status);
-              return r.text();
-            }).then(function (t) {
-              if (ok) return;
-              clearTimeout(timer);
-              if (!t || t.length < 500000) throw new Error("bad size");
-              ok = true;
-              ctrls.forEach(function (cc) { try { cc.abort(); } catch (e) {} });
-              resolve(t);
-            }).catch(function () { clearTimeout(timer); fail(); });
-          });
-        });
-      }
-      function load() {
-        fromCdn().then(function (code) {
-          cache(code);
-          return whenReady().then(function () { return run(code); });
-        }).catch(function () {
-          return fetch(LOCAL, { mode: "cors" }).then(function (r) {
-            if (!r.ok) throw new Error("http " + r.status);
-            return r.text();
-          }).then(function (code) {
-            cache(code);
-            return whenReady().then(function () { return run(code); });
-          });
-        }).catch(function (err) {
-          console.error("加载主程序失败：", err);
-          var tip = document.querySelector("#loading .tip");
-          if (tip) tip.textContent = "加载失败，请刷新重试";
-        });
-      }
-      load();
-    })();
-  </script>
+  <script type="module" crossorigin fetchpriority="high" src="https://cdn.jsdelivr.net/gh/saradin1228/enav@5f23738/assets/index-LuKRJhFr.js" onerror="(function(){var u=['https://testingcf.jsdelivr.net/gh/saradin1228/enav@5f23738/assets/index-LuKRJhFr.js','assets/index-LuKRJhFr.js?v=8'];var i=0;function n(){if(i>=u.length)return;var s=document.createElement('script');s.type='module';s.crossOrigin='';s.src=u[i++];s.onerror=n;document.head.appendChild(s)}n()})()"></script>
   <meta name="apple-mobile-web-app-title" content="ENavigation" />
   <meta name="author" content="EJianZQ" />
   <meta name="keywords" content="ENavigation,导航,网站导航,主页,简约导航,起始页,navigation" />
@@ -1845,31 +1757,7 @@ window._iconfont_svg_string_4182315='<svg><symbol id="icon-edit" viewBox="0 0 10
 })();
 
 </script>
-<script>
-  /* 启动兜底：个别浏览器会丢失 1×1 占位壁纸的 onLoad 事件，导致停在“加载中”，这里主动结束加载态 */
-  (function () {
-    function watch() {
-      var start = Date.now();
-      var timer = setInterval(function () {
-        var ld = document.getElementById("loading");
-        var main = document.getElementById("main");
-        if (main || (!ld && Date.now() - start > 1200) || Date.now() - start > 6000) {
-          clearInterval(timer);
-          return;
-        }
-        if (!ld) return;
-        try {
-          var app = document.getElementById("app").__vue_app__;
-          var pinia = app && app.config && app.config.globalProperties && app.config.globalProperties.$pinia;
-          var st = pinia && pinia._s && pinia._s.get("statusData");
-          if (st && st.imgLoadStatus === false) st.imgLoadStatus = true;
-        } catch (e) {}
-      }, 150);
-    }
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch, { once: true });
-    else watch();
-  })();
-</script>
+
 </body>
 
 </html>
