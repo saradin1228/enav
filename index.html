@@ -207,6 +207,143 @@
     #main.main-box .shortcut-group { background-color: #121418 !important; box-shadow: inset 0 0 0 1px #1c2028 !important; }
     #main.main-box .shortcut-item { background-color: #181c22 !important; box-shadow: inset 0 0 0 1px #232830 !important; }
     #main.main-box .shortcut-item:hover { background-color: #222833 !important; }
+    /* 全部分组：文件夹货架 */
+    #main .enav-regular-section > .group-list { display: none !important; }
+    #main .enav-folders {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+      gap: 12px;
+      margin-top: 6px;
+      padding-bottom: 6px;
+    }
+    #main .enav-folder {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      height: 74px;
+      padding: 0 14px;
+      border-radius: 12px;
+      background-color: #121418;
+      box-shadow: inset 0 0 0 1px #1c2028;
+      cursor: pointer;
+      user-select: none;
+      transition: background-color .15s, box-shadow .15s, transform .15s;
+    }
+    #main .enav-folder:hover { background-color: #1a1f27; box-shadow: inset 0 0 0 1px #2f3846; }
+    #main .enav-folder:active { transform: scale(.99); }
+    #main .enav-folder.dragging { opacity: .4; }
+    #main .enav-folder-ico { width: 36px; height: 36px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
+    #main .enav-folder-ico svg { width: 34px; height: 34px; fill: #c9a25e; display: block; }
+    #main .enav-folder-ico svg .ef-front { fill: #d8b673; }
+    #main .enav-folder-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
+    #main .enav-folder-name { font-size: 14px; font-weight: 600; color: #e6e8ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #main .enav-folder-count { font-size: 12px; color: #8d95a1; }
+    #main .enav-folder-grip { flex: none; color: #535b68; font-size: 12px; letter-spacing: -2px; opacity: .8; }
+    /* 文件夹内容弹层 */
+    #enav-folder-view {
+      position: fixed;
+      inset: 0;
+      z-index: 2147482000;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: rgba(0, 0, 0, .66);
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    }
+    #enav-folder-view.show { display: flex; }
+    #enav-folder-view .efv-box {
+      width: min(1120px, 100%);
+      max-height: 82vh;
+      display: flex;
+      flex-direction: column;
+      background: #0d0f13;
+      border: 1px solid #232a34;
+      border-radius: 16px;
+      box-shadow: 0 30px 80px rgba(0, 0, 0, .7);
+      overflow: hidden;
+    }
+    #enav-folder-view .efv-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 18px;
+      border-bottom: 1px solid #1c2028;
+      flex: none;
+    }
+    #enav-folder-view .efv-back,
+    #enav-folder-view .efv-close {
+      cursor: pointer;
+      height: 32px;
+      border-radius: 8px;
+      border: 1px solid #2a303a;
+      background: #181c22;
+      color: #e6e8ec;
+      font-size: 13px;
+    }
+    #enav-folder-view .efv-back { padding: 0 12px; }
+    #enav-folder-view .efv-back:hover,
+    #enav-folder-view .efv-close:hover { background: #242b36; }
+    #enav-folder-view .efv-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 15px;
+      font-weight: 600;
+      color: #e6e8ec;
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #enav-folder-view .efv-folder-ico { flex: none; display: inline-flex; }
+    #enav-folder-view .efv-folder-ico svg { width: 22px; height: 22px; fill: #c9a25e; display: block; }
+    #enav-folder-view .efv-folder-ico svg .ef-front { fill: #d8b673; }
+    #enav-folder-view .efv-count { font-size: 12px; color: #8d95a1; flex: 1; white-space: nowrap; }
+    #enav-folder-view .efv-close { width: 32px; padding: 0; font-size: 18px; line-height: 1; flex: none; }
+    #enav-folder-view .efv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+      gap: 8px;
+      padding: 16px 18px 18px;
+      overflow-y: auto;
+    }
+    #enav-folder-view .efv-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 0 10px;
+      border-radius: 8px;
+      background: #181c22;
+      box-shadow: inset 0 0 0 1px #232830;
+      cursor: pointer;
+      transition: background-color .15s;
+    }
+    #enav-folder-view .efv-item:hover { background: #222833; }
+    #enav-folder-view .efv-icon {
+      width: 22px;
+      height: 22px;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #e6e8ec;
+      overflow: visible;
+    }
+    #enav-folder-view .efv-icon .shortcut-icon {
+      width: 20px;
+      height: 20px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    #enav-folder-view .efv-icon img { width: 20px; height: 20px; object-fit: contain; border-radius: 4px; }
+    #enav-folder-view .efv-icon svg { width: 18px; height: 18px; }
+    #enav-folder-view .efv-name { font-size: 13px; color: #e6e8ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #enav-folder-view .efv-empty { grid-column: 1 / -1; padding: 28px 0; text-align: center; color: #8d95a1; font-size: 13px; }
     .enav-collapse-all {
       cursor: pointer;
       margin-right: 10px;
@@ -228,6 +365,7 @@
   <script src="lib/iconfont.js" async></script>
   <script src="quick-search.js"></script>
   <script src="enav-groups.js?v=2"></script>
+  <script src="folders.js"></script>
   <script src="sync-guard.js"></script>
 </body>
 

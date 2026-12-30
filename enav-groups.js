@@ -42,10 +42,19 @@
     updateAllLabel();
   }
 
+  function isPinnedGroup(group) {
+    var sec = group.closest ? group.closest(".shortcut-section") : null;
+    if (!sec) return true;
+    var t = sec.querySelector(".section-title");
+    var text = t ? t.textContent : "";
+    return /置顶|置頂|pinned/i.test(text || "");
+  }
+
   function allNames() {
     var names = [];
     var groups = document.querySelectorAll("#main .shortcut-group");
     for (var i = 0; i < groups.length; i++) {
+      if (!isPinnedGroup(groups[i])) continue;
       var n = groupName(groups[i]);
       if (n && names.indexOf(n) < 0) names.push(n);
     }
@@ -62,7 +71,13 @@
 
   function ensureToolbarButton() {
     var toolbar = document.querySelector("#main .shortcut-toolbar");
-    if (!toolbar || toolbar.querySelector(".enav-collapse-all")) return;
+    if (!toolbar) return;
+    var existing = toolbar.querySelector(".enav-collapse-all");
+    if (allNames().length === 0) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
     var btn = document.createElement("button");
     btn.type = "button";
     btn.className = "enav-collapse-all";
@@ -88,6 +103,7 @@
     var groups = document.querySelectorAll("#main .shortcut-group");
     for (var i = 0; i < groups.length; i++) {
       var group = groups[i];
+      if (!isPinnedGroup(group)) continue;
       var name = groupName(group);
       if (!name) continue;
       var header = group.querySelector(":scope > .group-header");

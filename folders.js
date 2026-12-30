@@ -1,0 +1,290 @@
+(function () {
+  if (window.__enavFoldersInstalled) return;
+  window.__enavFoldersInstalled = true;
+
+  var ORDER_KEY = "enavFolderOrder";
+  var FOLDER_SVG =
+    '<svg viewBox="0 0 24 24" aria-hidden="true">' +
+    '<path d="M3 6.8A2.8 2.8 0 0 1 5.8 4h3.4c.75 0 1.46.3 1.98.83L12.4 6H18.2A2.8 2.8 0 0 1 21 8.8v8.4A2.8 2.8 0 0 1 18.2 20H5.8A2.8 2.8 0 0 1 3 17.2V6.8Z"/>' +
+    '<path class="ef-front" d="M3 9.4h18v7.8A2.8 2.8 0 0 1 18.2 20H5.8A2.8 2.8 0 0 1 3 17.2V9.4Z"/>' +
+    '</svg>';
+
+  var modal = null;
+  var currentTiles = [];
+  var isDraggingFolder = false;
+
+  function getOrder() {
+    try {
+      var v = JSON.parse(localStorage.getItem(ORDER_KEY) || "[]");
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function saveOrder(order) {
+    try { localStorage.setItem(ORDER_KEY, JSON.stringify(order)); } catch (e) {}
+  }
+
+  function isPinnedSection(sec) {
+    var t = sec.querySelector(".section-title");
+    var text = t ? t.textContent : sec.textContent;
+    return /置顶|置頂|pinned/i.test(text || "");
+  }
+
+  function getSectionTitle(sec) {
+    var t = sec.querySelector(".section-title");
+    return t ? t.textContent.trim() : "";
+  }
+
+  function getGroupName(group) {
+    var n = group.querySelector(".group-meta strong");
+    return n ? n.textContent.trim() : "";
+  }
+
+  function getGroupCount(group) {
+    var tiles = group.querySelectorAll(".shortcut-item:not(.add-card)");
+    return tiles.length;
+  }
+
+  /* ---------- 文件夹视图 ---------- */
+
+  function ensureModal() {
+    if (modal) return modal;
+    modal = document.createElement("div");
+    modal.id = "enav-folder-view";
+    modal.innerHTML =
+      '<div class="efv-box" role="dialog" aria-modal="true">' +
+      '<div class="efv-head">' +
+      '<button type="button" class="efv-back" id="efv-back">← 返回</button>' +
+      '<span class="efv-title"></span>' +
+      '<span class="efv-count"></span>' +
+      '<button type="button" class="efv-close" id="efv-close" title="关闭 (Esc)">×</button>' +
+      '</div>' +
+      '<div class="efv-grid"></div>' +
+      '</div>';
+    document.body.appendChild(modal);
+
+    modal.addEventListener("click", function (e) {
+      if (e.target === modal) closeFolder();
+    });
+    modal.querySelector("#efv-back").addEventListener("click", function (e) {
+      e.stopPropagation(); closeFolder();
+    });
+    modal.querySelector("#efv-close").addEventListener("click", function (e) {
+      e.stopPropagation(); closeFolder();
+    });
+    modal.querySelector(".efv-grid").addEventListener("click", function (e) {
+      var item = e.target.closest ? e.target.closest(".efv-item") : null;
+      if (!item) return;
+      var idx = parseInt(item.getAttribute("data-idx"), 10);
+      var tile = currentTiles[idx];
+      if (tile) tile.click();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && modal && modal.classList.contains("show")) {
+        e.stopPropagation();
+        closeFolder();
+      }
+    }, true);
+    return modal;
+  }
+
+  function openFolder(group, name) {
+    ensureModal();
+    var tiles = Array.prototype.slice.call(group.querySelectorAll(".shortcut-item:not(.add-card)"));
+    currentTiles = tiles;
+    var titleEl = modal.querySelector(".efv-title");
+    titleEl.innerHTML = "";
+    var ico = document.createElement("span");
+    ico.className = "efv-folder-ico";
+    ico.innerHTML = FOLDER_SVG;
+    titleEl.appendChild(ico);
+    var txt = document.createElement("span");
+    txt.textContent = name;
+    titleEl.appendChild(txt);
+    modal.querySelector(".efv-count").textContent = tiles.length + " 个捷径";
+
+    var grid = modal.querySelector(".efv-grid");
+    grid.innerHTML = "";
+    if (!tiles.length) {
+      var empty = document.createElement("div");
+      empty.className = "efv-empty";
+      empty.textContent = "这个文件夹还是空的";
+      grid.appendChild(empty);
+    }
+    tiles.forEach(function (tile, idx) {
+      var item = document.createElement("div");
+      item.className = "efv-item";
+      item.setAttribute("data-idx", idx);
+      item.title = (tile.querySelector(".name") ? tile.querySelector(".name").textContent : "");
+      var iconWrap = document.createElement("span");
+      iconWrap.className = "efv-icon";
+      var srcIcon = tile.querySelector(".shortcut-icon");
+      if (srcIcon) iconWrap.appendChild(srcIcon.cloneNode(true));
+      var nameSpan = document.createElement("span");
+      nameSpan.className = "efv-name";
+      var n = tile.querySelector(".name");
+      nameSpan.textContent = n ? n.textContent.trim() : "";
+      item.appendChild(iconWrap);
+      item.appendChild(nameSpan);
+      grid.appendChild(item);
+    });
+
+    modal.classList.add("show");
+  }
+
+  function closeFolder() {
+    if (modal) modal.classList.remove("show");
+  }
+
+  /* ---------- 文件夹架 ---------- */
+
+  function buildCards(container, groups) {
+    var order = getOrder();
+    var byName = {};
+    var names = [];
+    groups.forEach(function (g) {
+      var n = getGroupName(g);
+      if (!n) return;
+      if (!byName[n]) { byName[n] = g; names.push(n); }
+    });
+    var ordered = [];
+    order.forEach(function (n) { if (byName[n] && ordered.indexOf(n) < 0) ordered.push(n); });
+    names.forEach(function (n) { if (ordered.indexOf(n) < 0) ordered.push(n); });
+
+    var frag = document.createDocumentFragment();
+    ordered.forEach(function (name) {
+      var group = byName[name];
+      var card = document.createElement("div");
+      card.className = "enav-folder";
+      card.setAttribute("draggable", "true");
+      card.setAttribute("data-name", name);
+      card.setAttribute("tabindex", "0");
+      card.setAttribute("role", "button");
+      card.title = name + "（点击打开，拖动排序）";
+
+      var ico = document.createElement("span");
+      ico.className = "enav-folder-ico";
+      ico.innerHTML = FOLDER_SVG;
+      var meta = document.createElement("span");
+      meta.className = "enav-folder-meta";
+      var nm = document.createElement("span");
+      nm.className = "enav-folder-name";
+      nm.textContent = name;
+      var cnt = document.createElement("span");
+      cnt.className = "enav-folder-count";
+      cnt.textContent = getGroupCount(group) + " 个捷径";
+      meta.appendChild(nm);
+      meta.appendChild(cnt);
+      var grip = document.createElement("span");
+      grip.className = "enav-folder-grip";
+      grip.textContent = "⋮⋮";
+      card.appendChild(ico);
+      card.appendChild(meta);
+      card.appendChild(grip);
+
+      card.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (isDraggingFolder) return;
+        openFolder(group, name);
+      });
+      card.addEventListener("keydown", function (e) {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openFolder(group, name); }
+      });
+      card.addEventListener("dragstart", function (e) {
+        isDraggingFolder = true;
+        card.classList.add("dragging");
+        try {
+          e.dataTransfer.effectAllowed = "move";
+          e.dataTransfer.setData("text/plain", name);
+        } catch (err) {}
+      });
+      card.addEventListener("dragend", function () {
+        card.classList.remove("dragging");
+        setTimeout(function () { isDraggingFolder = false; }, 50);
+        persistOrder(container);
+      });
+      frag.appendChild(card);
+    });
+
+    container.innerHTML = "";
+    container.appendChild(frag);
+  }
+
+  function persistOrder(container) {
+    var names = Array.prototype.map.call(container.querySelectorAll(".enav-folder"), function (c) {
+      return c.getAttribute("data-name");
+    });
+    // 保留其他分区里已保存但我们没看到的顺序尾部
+    var old = getOrder();
+    names.forEach(function (n) { if (old.indexOf(n) < 0) old.push(n); });
+    saveOrder(old);
+  }
+
+  function bindContainerDnD(container) {
+    container.addEventListener("dragover", function (e) {
+      if (!isDraggingFolder) return;
+      e.preventDefault();
+      try { e.dataTransfer.dropEffect = "move"; } catch (err) {}
+      var dragging = container.querySelector(".enav-folder.dragging");
+      if (!dragging) return;
+      var target = e.target.closest ? e.target.closest(".enav-folder") : null;
+      if (!target || target === dragging) return;
+      var r = target.getBoundingClientRect();
+      var before = e.clientX < r.left + r.width / 2;
+      if (before) {
+        if (target.previousElementSibling !== dragging) container.insertBefore(dragging, target);
+      } else {
+        if (target.nextElementSibling !== dragging) container.insertBefore(dragging, target.nextElementSibling);
+      }
+    });
+    container.addEventListener("drop", function (e) {
+      if (!isDraggingFolder) return;
+      e.preventDefault();
+      persistOrder(container);
+    });
+  }
+
+  function syncRegularSections() {
+    if (isDraggingFolder) return;
+    var sections = document.querySelectorAll("#main .shortcut-section");
+    for (var i = 0; i < sections.length; i++) {
+      var sec = sections[i];
+      if (isPinnedSection(sec)) continue;
+      var groupList = sec.querySelector(".group-list");
+      if (!groupList) continue;
+      sec.classList.add("enav-regular-section");
+      var groups = Array.prototype.slice.call(groupList.querySelectorAll(":scope > .shortcut-group"));
+      var sig = groups.map(function (g) { return getGroupName(g) + ":" + getGroupCount(g); }).join("|");
+      var existing = sec.querySelector(".enav-folders");
+      if (existing && existing.getAttribute("data-sig") === sig) continue;
+      if (!existing) {
+        existing = document.createElement("div");
+        existing.className = "enav-folders";
+        bindContainerDnD(existing);
+        sec.appendChild(existing);
+      }
+      buildCards(existing, groups);
+      existing.setAttribute("data-sig", sig);
+    }
+  }
+
+  var scheduled = false;
+  function schedule() {
+    if (scheduled) return;
+    scheduled = true;
+    setTimeout(function () {
+      scheduled = false;
+      try { syncRegularSections(); } catch (e) {}
+    }, 120);
+  }
+
+  function start() {
+    var main = document.getElementById("main");
+    if (!main) { setTimeout(start, 400); return; }
+    syncRegularSections();
+    var obs = new MutationObserver(schedule);
+    obs.observe(main, { childList: true, subtree: true });
+    window.__enavFolders = { sync: syncRegularSections, open: openFolder, close: closeFolder };
+  }
+
+  start();
+})();
