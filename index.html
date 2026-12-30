@@ -109,16 +109,38 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
     #main .all-box .n-tabs-tab {
       margin: 0 !important;
       padding: 0 14px !important;
-      height: 28px !important;
-      line-height: 28px !important;
-      font-size: 13px !important;
-      border-radius: 8px !important;
+      height: 34px !important;
+      line-height: 34px !important;
+      font-size: 14px !important;
+      border-radius: 10px !important;
       color: #9aa1ab !important;
       transition: background-color .15s, color .15s;
     }
     #main .all-box .n-tabs-tab:hover { color: #e6e8ec !important; background-color: #161a20 !important; }
     #main .all-box .n-tabs-tab.n-tabs-tab--active { color: #ffffff !important; background-color: #1d232c !important; font-weight: 600; }
     #main .all-box .n-tabs-bar { display: none !important; }
+    /* 全部收起 / 新增分组 提到标签同一排右侧 */
+    #main.main-box .all-box .n-tabs-pane-wrapper { overflow: visible !important; }
+    #main.main-box .shortcut__layout { position: relative; }
+    #main.main-box .shortcut-toolbar {
+      position: absolute !important;
+      top: -36px !important;
+      right: 12px !important;
+      left: auto !important;
+      height: 36px !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      display: flex !important;
+      align-items: center !important;
+      z-index: 6 !important;
+      pointer-events: auto !important;
+    }
+    #main.main-box .shortcut-toolbar .enav-collapse-all {
+      height: 34px !important;
+      margin-right: 6px !important;
+      font-size: 14px !important;
+    }
+    #main.main-box .shortcut-toolbar .n-button { font-size: 14px !important; }
     /* 同屏模式下隐藏多余的折叠按钮，常驻右下角设置入口 */
     #main.main-box .change-status { display: none !important; }
     /* 设置入口：固定在右上角，清晰可见 */
@@ -460,7 +482,7 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       border-radius: 10px;
       color: inherit;
       background-color: rgba(255, 255, 255, .1);
-      font-size: 13px;
+      font-size: 14px;
       transition: background-color .2s;
     }
     .enav-collapse-all:hover { background-color: rgba(255, 255, 255, .24); }
