@@ -5,9 +5,8 @@
  * 2. 隐藏「添加/编辑捷径」弹窗里对普通用户无意义的 ID 输入框；
  * 3. 支持为每个捷径自定义图标（图片链接 / 上传本地图片，自动压缩为 64px），
  *    图标保存在捷径对象的 icon 字段中，随 siteData 一起本地持久化与云同步；
- * 4. 自定义搜索引擎也支持设置图标：未自定义时自动使用该搜索引擎网站的默认图标（favicon），
- *    自定义图标保存在 localStorage；
- * 5. 搜索引擎下拉列表支持删除不需要的引擎（悬停显示 ×，可一键恢复）。
+ * 4. 自定义搜索引擎支持多个（名称 / 地址 / 图标），增删改并即时启用；未自定义图标时自动用网站 favicon；
+ * 5. 搜索引擎下拉列表支持删除不需要的内置引擎（悬停显示 ×，可一键恢复）。
  */
 (function () {
   "use strict";
@@ -67,7 +66,12 @@
     "toutiao.com": "今日头条", "bytedance.com": "字节跳动", "zhipuai.cn": "智谱AI", "bigmodel.cn": "智谱AI",
     "minimax.io": "MiniMax", "qwen.ai": "通义千问", "tongyi.aliyun.com": "通义千问", "yiyan.baidu.com": "文心一言",
     "hailuoai.com": "海螺AI", "jianying.com": "剪映", "capcut.com": "CapCut", "xunlei.com": "迅雷", "so.com": "360搜索",
-    "360.cn": "360", "sogou.com": "搜狗", "sm.cn": "神马搜索", "hao123.com": "hao123", "2345.com": "2345"
+    "360.cn": "360", "sogou.com": "搜狗", "sm.cn": "神马搜索", "hao123.com": "hao123", "2345.com": "2345",
+    "search.yahoo.com": "雅虎搜索", "yahoo.com": "雅虎", "search.yahoo.co.jp": "雅虎日本", "yahoo.co.jp": "雅虎日本",
+    "duckduckgo.com": "DuckDuckGo", "search.brave.com": "Brave Search", "startpage.com": "Startpage",
+    "ecosia.org": "Ecosia", "yandex.com": "Yandex", "yandex.ru": "Yandex", "search.naver.com": "Naver",
+    "www.google.com": "Google", "www.bing.com": "必应", "www.baidu.com": "百度", "www.so.com": "360搜索",
+    "www.sogou.com": "搜狗", "search.marginalia.nu": "Marginalia"
   };
 
   var CSS = [
@@ -98,7 +102,60 @@
     ".enav-engine-del:hover{background:rgba(200,60,70,.95);opacity:1}",
     ".enav-engine-restore{margin-top:10px;padding:6px 8px;border-radius:6px;border:1px dashed rgba(160,180,220,.35);color:#b9c7e0;font-size:12px;line-height:1.5;text-align:center;cursor:pointer;user-select:none}",
     ".enav-engine-restore:hover{background:rgba(80,100,140,.28);color:#eef3fb}",
-    "@media (hover:none){.enav-engine-del{opacity:.7}}"
+    "@media (hover:none){.enav-engine-del{opacity:.7}}",
+    /* 我的搜索引擎（多自定义引擎） */
+    ".enav-ce-section{margin-top:2px}",
+    ".all-engine.enav-ce-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;padding:0 10px 10px !important;width:100%;box-sizing:border-box}",
+    "@media (max-width:798px){.all-engine.enav-ce-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}",
+    "@media (max-width:580px){.all-engine.enav-ce-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}",
+    ".enav-ce-head{display:flex;align-items:center;justify-content:space-between;padding:2px 16px 8px;font-size:12px;color:#9fb0cc;letter-spacing:.5px}",
+    ".enav-ce-manage-link{cursor:pointer;color:#a9c1f0;font-size:12px;border:none;background:none;padding:2px 4px}",
+    ".enav-ce-manage-link:hover{color:#fff;text-decoration:underline}",
+    ".engine.enav-ce-item .enav-ce-icon{width:20px;height:20px;flex:0 0 auto;margin-right:12px;border-radius:4px;object-fit:contain}",
+    ".engine.enav-ce-item .enav-ce-edit,.engine.enav-ce-item .enav-ce-del{position:absolute;top:2px;width:18px;height:18px;padding:0;margin:0;border:none;border-radius:50%;color:#fff;font-size:12px;line-height:18px;text-align:center;cursor:pointer;opacity:0;transition:opacity .12s;z-index:3;box-shadow:0 1px 4px rgba(0,0,0,.35)}",
+    ".engine.enav-ce-item .enav-ce-edit{right:23px;background:rgba(70,100,150,.9)}",
+    ".engine.enav-ce-item .enav-ce-del{right:2px;background:rgba(120,60,70,.9)}",
+    ".all-engine.enav-ce-grid:hover .enav-ce-edit,.all-engine.enav-ce-grid:hover .enav-ce-del{opacity:.6}",
+    ".engine.enav-ce-item:hover .enav-ce-edit,.engine.enav-ce-item:hover .enav-ce-del{opacity:1}",
+    "@media (hover:none){.engine.enav-ce-item .enav-ce-edit,.engine.enav-ce-item .enav-ce-del{opacity:.65}}",
+    /* 自定义引擎管理弹窗 */
+    ".enav-mgr-mask{position:fixed;inset:0;z-index:4000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;background:rgba(5,8,16,.58);backdrop-filter:blur(4px)}",
+    ".enav-mgr-dialog{width:min(760px,94vw);max-height:88vh;overflow:auto;border-radius:16px;border:1px solid rgba(160,180,220,.28);background:rgba(22,30,49,.97);color:#eef3fb;box-shadow:0 18px 60px rgba(0,0,0,.5);padding:18px 20px 20px;box-sizing:border-box;font-size:14px;text-align:left}",
+    ".enav-mgr-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}",
+    ".enav-mgr-title{font-size:17px;font-weight:600}",
+    ".enav-mgr-close{width:30px;height:30px;border:none;border-radius:8px;background:rgba(44,58,84,.8);color:#dbe7ff;font-size:18px;line-height:30px;cursor:pointer;padding:0}",
+    ".enav-mgr-close:hover{background:rgba(70,92,132,.95)}",
+    ".enav-mgr-list{display:flex;flex-direction:column;gap:8px;margin-bottom:14px;max-height:228px;overflow:auto}",
+    ".enav-mgr-empty{padding:14px 12px;border-radius:10px;border:1px dashed rgba(160,180,220,.28);color:#93a3bd;font-size:13px;text-align:center}",
+    ".enav-mgr-row{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;background:rgba(44,58,84,.48);border:1px solid rgba(160,180,220,.18);cursor:pointer}",
+    ".enav-mgr-row:hover{border-color:rgba(160,180,220,.4)}",
+    ".enav-mgr-row.on{border-color:rgba(130,170,250,.7);background:rgba(60,84,130,.55)}",
+    ".enav-mgr-row > img{width:24px;height:24px;border-radius:5px;object-fit:contain;flex:none}",
+    ".enav-mgr-info{flex:1;min-width:0}",
+    ".enav-mgr-rname{font-size:14px;font-weight:600;display:flex;align-items:center;gap:6px}",
+    ".enav-mgr-rurl{font-size:12px;color:#9fb0cc;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+    ".enav-mgr-badge{font-size:11px;font-weight:400;padding:1px 6px;border-radius:999px;background:rgba(120,160,240,.34);color:#dbe7ff}",
+    ".enav-mgr-badge.editing{background:rgba(240,190,110,.28);color:#ffe6bd}",
+    ".enav-mgr-btn{cursor:pointer;height:30px;padding:0 12px;border-radius:7px;border:1px solid rgba(160,180,220,.34);background:rgba(44,58,84,.82);color:#e2ebf9;font-size:12px;white-space:nowrap;box-sizing:border-box}",
+    ".enav-mgr-btn:hover{background:rgba(66,86,122,.95)}",
+    ".enav-mgr-btn.primary{background:linear-gradient(135deg,#4a63d8,#7b5be6);border-color:transparent;color:#fff;height:34px;padding:0 18px;font-size:13px}",
+    ".enav-mgr-btn.primary:hover{filter:brightness(1.1)}",
+    ".enav-mgr-btn.danger:hover{background:rgba(150,60,72,.85)}",
+    ".enav-mgr-section{margin-top:4px;padding-top:14px;border-top:1px dashed rgba(160,180,220,.25)}",
+    ".enav-mgr-formtitle{font-size:14px;font-weight:600;margin-bottom:8px}",
+    ".enav-mgr-presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}",
+    ".enav-mgr-chip{cursor:pointer;height:26px;padding:0 10px;border-radius:999px;border:1px solid rgba(160,180,220,.3);background:rgba(44,58,84,.55);color:#cfdcf2;font-size:12px;line-height:24px}",
+    ".enav-mgr-chip:hover{background:rgba(80,104,150,.85);color:#fff}",
+    ".enav-mgr-field{margin-bottom:10px}",
+    ".enav-mgr-field > label{display:block;font-size:12px;color:#b9c7e0;margin-bottom:5px}",
+    ".enav-mgr-field input{width:100%;height:36px;padding:0 10px;border-radius:8px;border:1px solid rgba(160,180,220,.32);background:rgba(12,18,32,.6);color:#eef3fb;font-size:13px;outline:none;box-sizing:border-box;line-height:34px}",
+    ".enav-mgr-field input::placeholder{color:#7f8ea9}",
+    ".enav-mgr-field input:focus{border-color:rgba(150,180,240,.85);box-shadow:0 0 0 2px rgba(90,130,220,.22)}",
+    ".enav-mgr-hint{font-size:12px;color:#93a3bd;line-height:1.5;margin-top:5px}",
+    ".enav-mgr-hint.enav-mgr-warn{color:#ffcf8a}",
+    ".enav-mgr-icon-slot .enav-icon-form-item{margin-bottom:8px !important}",
+    ".enav-mgr-error{color:#ff9a9a;font-size:12px;min-height:16px;margin-top:2px}",
+    ".enav-mgr-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:8px}"
   ].join("\n");
 
   function injectCss() {
@@ -707,11 +764,9 @@
     return "https://favicon.im/" + host + "?larger=true";
   }
 
-  // 引擎图标：优先用户自定义的图标，否则自动取该搜索引擎网站的默认图标（favicon）
+  // 当前启用的自定义引擎图标（自定义图标优先，否则网站 favicon）
   function effectiveEngineIcon() {
-    var custom = getStoredEngineIcon();
-    if (custom) return custom;
-    return defaultEngineIconFrom(getEngineUrl());
+    return activeCustomEngineIcon();
   }
 
   function saveEngineIcon(icon) {
@@ -892,23 +947,603 @@
 
   function applyEngineIcons() {
     var icon = effectiveEngineIcon();
-    // 搜索框当前引擎图标
+    // 搜索框当前引擎图标（仅当当前选中「自定义」类引擎时替换）
     var boxIcon = document.querySelector("#main .search-input .engine");
     if (boxIcon) {
       var boxSvg = boxIcon.querySelector(":scope > svg");
       if (boxSvg && isCustomUse(boxSvg)) applyEngineIconTo(boxIcon, icon);
       else applyEngineIconTo(boxIcon, "");
     }
-    // 下拉列表中的「自定义 / 自定义配置」
-    var engines = document.querySelectorAll(".engine");
-    for (var i = 0; i < engines.length; i++) {
-      var el = engines[i];
-      if (el.closest && el.closest(".search-input") && el === boxIcon) continue;
-      var nameEl = el.querySelector(":scope > .name");
-      if (!nameEl) continue;
-      var txt = String(nameEl.textContent || "").trim();
-      if (CUSTOM_ENGINE_LABELS.indexOf(txt) >= 0) applyEngineIconTo(el, icon);
+  }
+
+  /* ---------------- 多个自定义搜索引擎 ---------------- */
+
+  var CUSTOM_ENGINES_KEY = "enavCustomEngines";
+  var BUILTIN_KEYS = ["baidu", "bing", "google", "bilibili", "zhihu", "weibo", "taobao", "jingdong", "sogou", "search-360", "duckduckgo", "yandex", "github"];
+  var ENGINE_PRESETS = [
+    { name: "雅虎搜索", url: "https://search.yahoo.com/search?p=" },
+    { name: "Google", url: "https://www.google.com/search?q=" },
+    { name: "必应", url: "https://www.bing.com/search?q=" },
+    { name: "百度", url: "https://www.baidu.com/s?wd=" },
+    { name: "DuckDuckGo", url: "https://duckduckgo.com/?q=" },
+    { name: "搜狗", url: "https://www.sogou.com/web?query=" },
+    { name: "360 搜索", url: "https://www.so.com/s?q=" },
+    { name: "Yandex", url: "https://yandex.com/search/?text=" },
+    { name: "GitHub", url: "https://github.com/search?q=" }
+  ];
+
+  var mgrMask = null;
+  var mgrEditId = "";
+
+  function newEngineId() {
+    return "ce_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  }
+
+  function normalizeEngineUrl(u) {
+    u = String(u || "").trim();
+    if (!u) return "";
+    if (u.indexOf("//") === 0) u = "https:" + u;
+    if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(u)) u = "https://" + u;
+    return u;
+  }
+
+  function validateEngineUrl(raw) {
+    raw = String(raw || "").trim();
+    if (!raw) return { ok: false, msg: "请输入搜索引擎地址" };
+    if (/\s/.test(raw)) return { ok: false, msg: "地址中不能包含空格" };
+    var u = normalizeEngineUrl(raw);
+    if (!/^https?:\/\//i.test(u)) return { ok: false, msg: "地址需以 http:// 或 https:// 开头" };
+    try {
+      var p = new URL(u);
+      if (!p.hostname || p.hostname.indexOf(".") < 0) return { ok: false, msg: "请检查网址是否正确" };
+      return { ok: true, url: u };
+    } catch (e) {
+      return { ok: false, msg: "请检查网址是否正确" };
     }
+  }
+
+  function loadCustomEngines() {
+    try {
+      var a = JSON.parse(localStorage.getItem(CUSTOM_ENGINES_KEY) || "[]");
+      if (!Array.isArray(a)) return [];
+      var out = [], seen = {};
+      for (var i = 0; i < a.length; i++) {
+        var e = a[i];
+        if (!e || typeof e !== "object" || !e.url) continue;
+        var id = String(e.id || "") || newEngineId();
+        while (seen[id]) id = newEngineId();
+        seen[id] = 1;
+        var url = String(e.url).trim();
+        out.push({
+          id: id,
+          name: String(e.name || "").trim() || deriveName(url) || hostFromUrl(url) || "自定义引擎",
+          url: url,
+          icon: typeof e.icon === "string" ? e.icon : ""
+        });
+      }
+      return out;
+    } catch (err) { return []; }
+  }
+
+  function saveCustomEngines(list) {
+    try {
+      if (!list || !list.length) localStorage.removeItem(CUSTOM_ENGINES_KEY);
+      else localStorage.setItem(CUSTOM_ENGINES_KEY, JSON.stringify(list));
+      return true;
+    } catch (err) {
+      toast("error", "保存失败：浏览器存储空间不足，请改小图片或减少自定义引擎");
+      return false;
+    }
+  }
+
+  function getCustomEngineById(id) {
+    var list = loadCustomEngines();
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    return null;
+  }
+
+  function getActiveCustomEntry() {
+    var st = getSetStore();
+    if (!st || st.searchEngine !== "custom") return null;
+    var u = normalizeEngineUrl(st.customEngineUrl || "");
+    if (!u) return null;
+    var list = loadCustomEngines();
+    for (var i = 0; i < list.length; i++) {
+      if (normalizeEngineUrl(list[i].url) === u) return list[i];
+    }
+    return null;
+  }
+
+  function activeCustomEngineIcon() {
+    var e = getActiveCustomEntry();
+    if (e) return e.icon || defaultEngineIconFrom(e.url);
+    var custom = getStoredEngineIcon();
+    if (custom) return custom;
+    return defaultEngineIconFrom(getEngineUrl());
+  }
+
+  // 兼容旧版：把 setData.customEngineUrl（及旧的自定义图标）迁移成一条自定义引擎记录
+  function migrateCustomEngine() {
+    try {
+      var st = getSetStore();
+      var raw = st && st.customEngineUrl ? String(st.customEngineUrl).trim() : "";
+      if (!raw) {
+        var ls = JSON.parse(localStorage.getItem("setData") || "null");
+        if (ls && ls.customEngineUrl) raw = String(ls.customEngineUrl).trim();
+      }
+      if (!raw) return;
+      var url = normalizeEngineUrl(raw);
+      if (!/^https?:\/\//i.test(url)) return;
+      var list = loadCustomEngines();
+      for (var i = 0; i < list.length; i++) {
+        if (normalizeEngineUrl(list[i].url) === url) return;
+      }
+      var oldIcon = getStoredEngineIcon();
+      list.push({
+        id: newEngineId(),
+        name: deriveName(url) || hostFromUrl(url) || "自定义引擎",
+        url: url,
+        icon: oldIcon || ""
+      });
+      if (saveCustomEngines(list) && oldIcon) {
+        try { localStorage.removeItem(ENGINE_ICON_KEY); } catch (e) {}
+      }
+    } catch (e) {}
+  }
+
+  function getOriginalCustomItem() {
+    var els = document.querySelectorAll(".all-engine:not(.enav-ce-grid) > .engine");
+    for (var i = 0; i < els.length; i++) {
+      if (engineKeyOf(els[i]) === "custom") return els[i];
+    }
+    return null;
+  }
+
+  function firstVisibleBuiltinKey(excludeKey) {
+    var hidden = getHiddenEngines();
+    for (var i = 0; i < BUILTIN_KEYS.length; i++) {
+      var k = BUILTIN_KEYS[i];
+      if (k !== excludeKey && hidden.indexOf(k) < 0) return k;
+    }
+    return "";
+  }
+
+  function switchToEngine(engineKey) {
+    var st = getSetStore();
+    if (!st || !engineKey) return;
+    try {
+      if (typeof st.setSearchEngine === "function") st.setSearchEngine(engineKey);
+      else st.searchEngine = engineKey;
+    } catch (e) {}
+  }
+
+  // 设为当前使用的自定义引擎：写入 customEngineUrl，并让主程序切到 custom（同时关闭下拉）
+  function activateCustomEngine(url) {
+    var st = getSetStore();
+    if (!st || !url) return;
+    try { st.customEngineUrl = url; } catch (e) {}
+    var orig = getOriginalCustomItem();
+    if (orig && orig.click) {
+      try { orig.click(); } catch (e) {}
+    }
+    try {
+      if (st.searchEngine !== "custom") {
+        if (typeof st.setSearchEngine === "function") st.setSearchEngine(url, true);
+        else { st.customEngineUrl = url; st.searchEngine = "custom"; }
+      }
+    } catch (e) {}
+    try {
+      var ls = JSON.parse(localStorage.getItem("setData") || "null");
+      if (ls) {
+        ls.customEngineUrl = url;
+        if (ls.searchEngine !== "custom") ls.searchEngine = "custom";
+        localStorage.setItem("setData", JSON.stringify(ls));
+      }
+    } catch (e) {}
+    schedule();
+  }
+
+  function buildCustomEngineItem(e, activeUrl) {
+    var item = document.createElement("div");
+    item.className = "engine enav-ce-item" + (activeUrl && normalizeEngineUrl(e.url) === activeUrl ? " choose" : "");
+    item.setAttribute("data-v-86e42bdf", "");
+    item.dataset.enavCeId = e.id;
+    item.title = e.name + "\n" + e.url;
+    var fallback = defaultEngineIconFrom(e.url);
+    var img = document.createElement("img");
+    img.className = "enav-ce-icon";
+    img.alt = "";
+    img.draggable = false;
+    img.src = e.icon || fallback;
+    img.onerror = function () {
+      if (fallback && img.getAttribute("src") !== fallback) {
+        img.dataset.enavTried = "1";
+        img.src = fallback;
+      } else {
+        img.style.visibility = "hidden";
+        img.dataset.enavTried = "1";
+      }
+    };
+    var name = document.createElement("span");
+    name.className = "name";
+    name.setAttribute("data-v-86e42bdf", "");
+    name.textContent = e.name;
+    var edit = document.createElement("button");
+    edit.type = "button";
+    edit.className = "enav-ce-edit";
+    edit.title = "编辑此搜索引擎";
+    edit.setAttribute("aria-label", "编辑此搜索引擎");
+    edit.textContent = "✎";
+    var del = document.createElement("button");
+    del.type = "button";
+    del.className = "enav-ce-del";
+    del.title = "删除此搜索引擎";
+    del.setAttribute("aria-label", "删除此搜索引擎");
+    del.textContent = "×";
+    item.appendChild(img);
+    item.appendChild(name);
+    item.appendChild(edit);
+    item.appendChild(del);
+    return item;
+  }
+
+  function applyCustomEngines() {
+    var grid = document.querySelector(".all-engine:not(.enav-ce-grid)");
+    if (!grid) return;
+    var wrap = grid.parentElement;
+    if (!wrap) return;
+    var list = loadCustomEngines();
+    var section = wrap.querySelector(":scope > .enav-ce-section");
+    if (!list.length) {
+      if (section) section.remove();
+      return;
+    }
+    var st = getSetStore();
+    var activeUrl = st && st.searchEngine === "custom" ? normalizeEngineUrl(st.customEngineUrl || "") : "";
+    var sig = activeUrl + "|" + JSON.stringify(list.map(function (e) { return [e.id, e.name, e.url, e.icon]; }));
+    if (!section) {
+      section = document.createElement("div");
+      section.className = "enav-ce-section";
+      wrap.appendChild(section);
+    }
+    if (section.dataset.enavSig !== sig) {
+      section.dataset.enavSig = sig;
+      section.innerHTML = "";
+      var head = document.createElement("div");
+      head.className = "enav-ce-head";
+      var title = document.createElement("span");
+      title.textContent = "我的搜索引擎";
+      var mgr = document.createElement("button");
+      mgr.type = "button";
+      mgr.className = "enav-ce-manage-link";
+      mgr.textContent = "管理 / 添加";
+      head.appendChild(title);
+      head.appendChild(mgr);
+      section.appendChild(head);
+      var g = document.createElement("div");
+      g.className = "all-engine enav-ce-grid";
+      g.setAttribute("data-v-86e42bdf", "");
+      for (var i = 0; i < list.length; i++) g.appendChild(buildCustomEngineItem(list[i], activeUrl));
+      section.appendChild(g);
+    }
+    var restore = wrap.querySelector(":scope > .enav-engine-restore");
+    if (restore && restore !== wrap.lastElementChild) wrap.appendChild(restore);
+  }
+
+  function deleteCustomEntry(id) {
+    var list = loadCustomEngines();
+    var idx = -1;
+    for (var i = 0; i < list.length; i++) if (list[i].id === id) { idx = i; break; }
+    if (idx < 0) return;
+    var ent = list[idx];
+    var st = getSetStore();
+    var wasActive = !!(st && st.searchEngine === "custom" && normalizeEngineUrl(st.customEngineUrl || "") === normalizeEngineUrl(ent.url));
+    list.splice(idx, 1);
+    if (!saveCustomEngines(list)) return;
+    if (wasActive) {
+      var fb = firstVisibleBuiltinKey("");
+      if (fb) switchToEngine(fb);
+      else if (list.length) activateCustomEngine(list[0].url);
+    }
+    if (mgrEditId === id) {
+      mgrEditId = "";
+      if (isEngineManagerOpen()) fillManagerForm("");
+    }
+    if (isEngineManagerOpen()) refreshManagerList();
+    toast("success", "已删除「" + ent.name + "」");
+    schedule();
+  }
+
+  /* ---------------- 自定义引擎管理弹窗 ---------------- */
+
+  function isEngineManagerOpen() {
+    return !!(mgrMask && mgrMask.isConnected);
+  }
+
+  function closeEngineManager() {
+    if (mgrMask) { try { mgrMask.remove(); } catch (e) {} }
+    mgrMask = null;
+    mgrEditId = "";
+    schedule();
+  }
+
+  function bindManagerIcon(field, urlGetter) {
+    var r = iconInputs(field);
+    function autoPreview() {
+      if (fieldIconValue(field)) return;
+      var u = normalizeEngineUrl(urlGetter ? urlGetter() : "");
+      updatePreview(field, defaultEngineIconFrom(u));
+    }
+    r.input.addEventListener("input", function () {
+      field.__enavLocalIcon = "";
+      r.input.placeholder = field.dataset.ph || "图片链接";
+      updatePreview(field, r.input.value);
+    });
+    r.upload.addEventListener("click", function () { r.file.click(); });
+    r.file.addEventListener("change", function () {
+      var f = r.file.files && r.file.files[0];
+      try { r.file.value = ""; } catch (e) {}
+      if (!f) return;
+      if (!/^image\//i.test(f.type || "")) { toast("error", "请选择图片文件"); return; }
+      if (f.size > 10 * 1024 * 1024) { toast("error", "图片太大，请选择 10MB 以内的图片"); return; }
+      fileToIcon(f, function (dataUrl, err) {
+        if (!dataUrl) { toast("error", err || "图片处理失败"); return; }
+        setFieldIcon(field, dataUrl);
+      });
+    });
+    r.clear.addEventListener("click", function () {
+      setFieldIcon(field, "");
+      setTimeout(autoPreview, 0);
+    });
+    return { refreshAuto: autoPreview };
+  }
+
+  function buildManagerDom() {
+    var mask = document.createElement("div");
+    mask.className = "enav-mgr-mask";
+    mask.innerHTML =
+      '<div class="enav-mgr-dialog" role="dialog" aria-modal="true" aria-label="我的搜索引擎">' +
+        '<div class="enav-mgr-head"><span class="enav-mgr-title">我的搜索引擎</span><button type="button" class="enav-mgr-close" aria-label="关闭">×</button></div>' +
+        '<div class="enav-mgr-list"></div>' +
+        '<div class="enav-mgr-section">' +
+          '<div class="enav-mgr-formtitle">添加搜索引擎</div>' +
+          '<div class="enav-mgr-presets"></div>' +
+          '<div class="enav-mgr-field"><label>名称</label><input type="text" class="enav-mgr-name" placeholder="例如：雅虎搜索（留空则根据网址自动命名）" spellcheck="false" autocomplete="off"></div>' +
+          '<div class="enav-mgr-field"><label>搜索地址</label><input type="text" class="enav-mgr-url" placeholder="例如：https://search.yahoo.com/search?p=" spellcheck="false" autocomplete="off"><div class="enav-mgr-hint">搜索关键词会自动拼接在地址末尾，地址通常以 = 结尾，例如 https://search.yahoo.com/search?p=</div></div>' +
+          '<div class="enav-mgr-icon-slot"></div>' +
+          '<div class="enav-mgr-error"></div>' +
+          '<div class="enav-mgr-actions"><button type="button" class="enav-mgr-btn enav-mgr-cancel">取消</button><button type="button" class="enav-mgr-btn primary enav-mgr-save">保存并启用</button></div>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(mask);
+
+    var refs = {
+      nameInput: mask.querySelector(".enav-mgr-name"),
+      urlInput: mask.querySelector(".enav-mgr-url"),
+      hintEl: mask.querySelector(".enav-mgr-hint"),
+      errorEl: mask.querySelector(".enav-mgr-error"),
+      titleEl: mask.querySelector(".enav-mgr-formtitle"),
+      saveBtn: mask.querySelector(".enav-mgr-save"),
+      listEl: mask.querySelector(".enav-mgr-list"),
+      presetsEl: mask.querySelector(".enav-mgr-presets")
+    };
+    var iconField = buildIconField("engine");
+    mask.querySelector(".enav-mgr-icon-slot").appendChild(iconField);
+    refs.iconField = iconField;
+    refs.iconCtl = bindManagerIcon(iconField, function () { return refs.urlInput.value; });
+    mask.__refs = refs;
+
+    for (var i = 0; i < ENGINE_PRESETS.length; i++) {
+      (function (ps) {
+        var chip = document.createElement("button");
+        chip.type = "button";
+        chip.className = "enav-mgr-chip";
+        chip.textContent = ps.name;
+        chip.addEventListener("click", function () {
+          refs.nameInput.value = ps.name;
+          refs.urlInput.value = ps.url;
+          refs.errorEl.textContent = "";
+          refs.hintEl.classList.remove("enav-mgr-warn");
+          refs.hintEl.textContent = "搜索关键词会自动拼接在地址末尾，地址通常以 = 结尾，例如 https://search.yahoo.com/search?p=";
+          setFieldIcon(iconField, "");
+          refs.iconCtl.refreshAuto();
+        });
+        refs.presetsEl.appendChild(chip);
+      })(ENGINE_PRESETS[i]);
+    }
+
+    refs.urlInput.addEventListener("input", function () {
+      refs.errorEl.textContent = "";
+      var v = refs.urlInput.value.trim();
+      if (v && v.slice(-1) !== "=") {
+        refs.hintEl.classList.add("enav-mgr-warn");
+        refs.hintEl.textContent = "注意：地址没有以 = 结尾，搜索时关键词会直接拼在末尾，可能拼错。常见写法：https://search.yahoo.com/search?p=";
+      } else {
+        refs.hintEl.classList.remove("enav-mgr-warn");
+        refs.hintEl.textContent = "搜索关键词会自动拼接在地址末尾，地址通常以 = 结尾，例如 https://search.yahoo.com/search?p=";
+      }
+      refs.iconCtl.refreshAuto();
+    });
+
+    mask.querySelector(".enav-mgr-close").addEventListener("click", closeEngineManager);
+    mask.querySelector(".enav-mgr-cancel").addEventListener("click", closeEngineManager);
+    mask.addEventListener("click", function (e) { if (e.target === mask) closeEngineManager(); });
+    refs.saveBtn.addEventListener("click", function () { saveManagerForm(); });
+    refs.nameInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveManagerForm(); } });
+    refs.urlInput.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveManagerForm(); } });
+
+    refs.listEl.addEventListener("click", function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      var row = t.closest(".enav-mgr-row");
+      if (!row) return;
+      var id = row.dataset.id || "";
+      if (t.closest(".enav-mgr-row-edit")) {
+        mgrEditId = id;
+        fillManagerForm(id);
+        refreshManagerList();
+        try { refs.nameInput.focus(); } catch (err) {}
+      } else if (t.closest(".enav-mgr-row-del")) {
+        deleteCustomEntry(id);
+      } else if (id) {
+        var ent = getCustomEngineById(id);
+        if (ent) {
+          activateCustomEngine(ent.url);
+          toast("success", "已切换为「" + ent.name + "」");
+          refreshManagerList();
+        }
+      }
+    });
+    mgrMask = mask;
+  }
+
+  function fillManagerForm(id) {
+    if (!mgrMask) return;
+    var refs = mgrMask.__refs;
+    var ent = id ? getCustomEngineById(id) : null;
+    refs.errorEl.textContent = "";
+    refs.hintEl.classList.remove("enav-mgr-warn");
+    refs.hintEl.textContent = "搜索关键词会自动拼接在地址末尾，地址通常以 = 结尾，例如 https://search.yahoo.com/search?p=";
+    if (ent) {
+      refs.titleEl.textContent = "编辑搜索引擎";
+      refs.saveBtn.textContent = "保存修改";
+      refs.nameInput.value = ent.name;
+      refs.urlInput.value = ent.url;
+      setFieldIcon(refs.iconField, ent.icon || "");
+      refs.iconCtl.refreshAuto();
+    } else {
+      mgrEditId = "";
+      refs.titleEl.textContent = "添加搜索引擎";
+      refs.saveBtn.textContent = "保存并启用";
+      refs.nameInput.value = "";
+      refs.urlInput.value = "";
+      setFieldIcon(refs.iconField, "");
+    }
+  }
+
+  function refreshManagerList() {
+    if (!mgrMask) return;
+    var refs = mgrMask.__refs;
+    var listEl = refs.listEl;
+    var list = loadCustomEngines();
+    var st = getSetStore();
+    var activeUrl = st && st.searchEngine === "custom" ? normalizeEngineUrl(st.customEngineUrl || "") : "";
+    listEl.innerHTML = "";
+    if (!list.length) {
+      var empty = document.createElement("div");
+      empty.className = "enav-mgr-empty";
+      empty.textContent = "还没有添加自定义搜索引擎，在下方添加一个吧（例如雅虎搜索）。";
+      listEl.appendChild(empty);
+      return;
+    }
+    for (var i = 0; i < list.length; i++) {
+      (function (e) {
+        var isOn = normalizeEngineUrl(e.url) === activeUrl;
+        var row = document.createElement("div");
+        row.className = "enav-mgr-row" + (isOn ? " on" : "");
+        row.dataset.id = e.id;
+        row.title = "点击设为当前使用的搜索引擎";
+        var fallback = defaultEngineIconFrom(e.url);
+        var img = document.createElement("img");
+        img.alt = "";
+        img.src = e.icon || fallback;
+        img.onerror = function () {
+          if (fallback && img.getAttribute("src") !== fallback) img.src = fallback;
+          else img.style.visibility = "hidden";
+        };
+        var info = document.createElement("div");
+        info.className = "enav-mgr-info";
+        var rn = document.createElement("div");
+        rn.className = "enav-mgr-rname";
+        rn.appendChild(document.createTextNode(e.name));
+        if (isOn) {
+          var b = document.createElement("span");
+          b.className = "enav-mgr-badge";
+          b.textContent = "使用中";
+          rn.appendChild(b);
+        }
+        if (mgrEditId === e.id) {
+          var eb = document.createElement("span");
+          eb.className = "enav-mgr-badge editing";
+          eb.textContent = "编辑中";
+          rn.appendChild(eb);
+        }
+        var ru = document.createElement("div");
+        ru.className = "enav-mgr-rurl";
+        ru.textContent = e.url;
+        info.appendChild(rn);
+        info.appendChild(ru);
+        var edit = document.createElement("button");
+        edit.type = "button";
+        edit.className = "enav-mgr-btn enav-mgr-row-edit";
+        edit.textContent = "编辑";
+        var del = document.createElement("button");
+        del.type = "button";
+        del.className = "enav-mgr-btn danger enav-mgr-row-del";
+        del.textContent = "删除";
+        row.appendChild(img);
+        row.appendChild(info);
+        row.appendChild(edit);
+        row.appendChild(del);
+        listEl.appendChild(row);
+      })(list[i]);
+    }
+  }
+
+  function openEngineManager(editId) {
+    if (!mgrMask || !mgrMask.isConnected) buildManagerDom();
+    mgrEditId = editId || "";
+    fillManagerForm(mgrEditId);
+    refreshManagerList();
+    mgrMask.style.display = "flex";
+    try { mgrMask.__refs.nameInput.focus(); } catch (e) {}
+    schedule();
+  }
+
+  function saveManagerForm() {
+    if (!mgrMask) return;
+    var refs = mgrMask.__refs;
+    var v = validateEngineUrl(refs.urlInput.value);
+    if (!v.ok) { refs.errorEl.textContent = v.msg; return; }
+    var name = refs.nameInput.value.trim();
+    if (!name) name = deriveName(v.url) || hostFromUrl(v.url) || "自定义引擎";
+    name = name.slice(0, 24);
+    var icon = fieldIconValue(refs.iconField) || "";
+    var list = loadCustomEngines();
+    var oldEntry = null;
+    if (mgrEditId) {
+      for (var i = 0; i < list.length; i++) if (list[i].id === mgrEditId) { oldEntry = list[i]; break; }
+    }
+    if (oldEntry) {
+      var st = getSetStore();
+      var oldUrl = normalizeEngineUrl(oldEntry.url);
+      var wasActive = !!(st && st.searchEngine === "custom" && normalizeEngineUrl(st.customEngineUrl || "") === oldUrl);
+      oldEntry.name = name;
+      oldEntry.url = v.url;
+      oldEntry.icon = icon;
+      if (!saveCustomEngines(list)) return;
+      if (wasActive) {
+        try { st.customEngineUrl = v.url; } catch (e) {}
+        try {
+          var ls = JSON.parse(localStorage.getItem("setData") || "null");
+          if (ls) {
+            ls.customEngineUrl = v.url;
+            if (ls.searchEngine !== "custom") ls.searchEngine = "custom";
+            localStorage.setItem("setData", JSON.stringify(ls));
+          }
+        } catch (e) {}
+      }
+      closeEngineManager();
+      toast("success", "已保存「" + name + "」");
+      schedule();
+      return;
+    }
+    list.push({ id: newEngineId(), name: name, url: v.url, icon: icon });
+    if (!saveCustomEngines(list)) return;
+    closeEngineManager();
+    activateCustomEngine(v.url);
+    toast("success", "已添加并启用「" + name + "」");
+    schedule();
   }
 
   /* ---------------- 搜索引擎列表管理（删除 / 恢复） ---------------- */
@@ -954,19 +1589,13 @@
     } catch (e) {}
   }
 
-  // 列表里所有内置引擎的 key（按界面顺序，不含自定义/自定义配置）
+  // 所有内置引擎的 key（按界面顺序）
   function builtinEngineKeys() {
-    var keys = [];
-    var els = document.querySelectorAll(".all-engine > .engine");
-    for (var i = 0; i < els.length; i++) {
-      var k = engineKeyOf(els[i]);
-      if (k && k !== "custom" && k !== "customConfig" && keys.indexOf(k) < 0) keys.push(k);
-    }
-    return keys;
+    return BUILTIN_KEYS.slice();
   }
 
   function applyEngineList() {
-    var grids = document.querySelectorAll(".all-engine");
+    var grids = document.querySelectorAll(".all-engine:not(.enav-ce-grid)");
     if (!grids.length) return;
     var hidden = getHiddenEngines();
     for (var g = 0; g < grids.length; g++) {
@@ -979,6 +1608,14 @@
         var key = engineKeyOf(el);
         if (!key) continue;
         if (key === "customConfig") continue;
+        if (key === "custom") {
+          // 旧版单个「自定义」入口隐藏，改由「我的搜索引擎」列表替代
+          if (el.dataset.enavOriginalCustom !== "1") {
+            el.dataset.enavOriginalCustom = "1";
+            el.style.setProperty("display", "none", "important");
+          }
+          continue;
+        }
         if (hidden.indexOf(key) >= 0) {
           if (el.dataset.enavHidden !== "1") {
             el.dataset.enavHidden = "1";
@@ -1015,55 +1652,19 @@
     }
   }
 
-  function clearCustomEngine() {
-    var st = getSetStore();
-    var fallback = "google";
-    try {
-      var hidden = getHiddenEngines();
-      var all = builtinEngineKeys();
-      for (var i = 0; i < all.length; i++) {
-        if (hidden.indexOf(all[i]) < 0) { fallback = all[i]; break; }
-      }
-    } catch (e) {}
-    try {
-      if (st) {
-        st.customEngineUrl = "";
-        if (st.searchEngine === "custom") {
-          if (typeof st.setSearchEngine === "function") st.setSearchEngine(fallback);
-          else st.searchEngine = fallback;
-        }
-      }
-    } catch (e) {}
-    try { localStorage.removeItem(ENGINE_ICON_KEY); } catch (e) {}
-    try {
-      var raw = JSON.parse(localStorage.getItem("setData") || "null");
-      if (raw) {
-        raw.customEngineUrl = "";
-        if (raw.searchEngine === "custom") raw.searchEngine = fallback;
-        localStorage.setItem("setData", JSON.stringify(raw));
-      }
-    } catch (e) {}
-    schedule();
-  }
-
   function deleteEngineItem(el) {
     var key = engineKeyOf(el);
-    if (!key || key === "customConfig") return;
+    if (!key || key === "customConfig" || key === "custom") return;
     var nameEl = el.querySelector(":scope > .name");
     var label = nameEl ? String(nameEl.textContent || "").trim() : key;
-    if (key === "custom") {
-      clearCustomEngine();
-      toast("success", "已清除自定义搜索引擎");
-      return;
-    }
     var hidden = getHiddenEngines();
     if (hidden.indexOf(key) < 0) hidden.push(key);
-    var all = builtinEngineKeys();
-    var remaining = [];
-    for (var i = 0; i < all.length; i++) {
-      if (all[i] !== key && hidden.indexOf(all[i]) < 0) remaining.push(all[i]);
+    var remainingBuiltin = [];
+    for (var i = 0; i < BUILTIN_KEYS.length; i++) {
+      if (BUILTIN_KEYS[i] !== key && hidden.indexOf(BUILTIN_KEYS[i]) < 0) remainingBuiltin.push(BUILTIN_KEYS[i]);
     }
-    if (!remaining.length) {
+    var customList = loadCustomEngines();
+    if (!remainingBuiltin.length && !customList.length) {
       toast("error", "至少需要保留一个搜索引擎");
       return;
     }
@@ -1071,8 +1672,8 @@
     var st = getSetStore();
     try {
       if (st && st.searchEngine === key) {
-        if (typeof st.setSearchEngine === "function") st.setSearchEngine(remaining[0]);
-        else st.searchEngine = remaining[0];
+        if (remainingBuiltin.length) switchToEngine(remainingBuiltin[0]);
+        else activateCustomEngine(customList[0].url);
       }
     } catch (e) {}
     toast("success", "已从列表删除「" + label + "」");
@@ -1115,6 +1716,7 @@
     applyShortcutIcons();
     applyEngineIcons();
     applyEngineList();
+    applyCustomEngines();
   }
 
   function migrateLegacyIcons() {
@@ -1136,6 +1738,7 @@
   function start() {
     injectCss();
     migrateLegacyIcons();
+    migrateCustomEngine();
     var mo = new MutationObserver(function () { schedule(); });
     mo.observe(document.documentElement, {
       childList: true,
@@ -1146,6 +1749,30 @@
     document.addEventListener("click", function (e) {
       var t = e.target;
       if (t && t.closest) {
+        // 管理弹窗内部由它自己的监听处理
+        if (t.closest(".enav-mgr-mask")) return;
+        var ceItem = t.closest(".enav-ce-item");
+        if (ceItem) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          var cid = ceItem.dataset.enavCeId || "";
+          if (t.closest(".enav-ce-del")) { deleteCustomEntry(cid); return; }
+          if (t.closest(".enav-ce-edit")) { openEngineManager(cid); return; }
+          var ent0 = getCustomEngineById(cid);
+          if (ent0) {
+            activateCustomEngine(ent0.url);
+            toast("success", "已切换为「" + ent0.name + "」");
+          }
+          return;
+        }
+        if (t.closest(".enav-ce-manage-link")) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          openEngineManager("");
+          return;
+        }
         var del = t.closest(".enav-engine-del");
         if (del) {
           e.preventDefault();
@@ -1165,10 +1792,28 @@
           schedule();
           return;
         }
+        // 「自定义配置」入口改为打开多引擎管理弹窗
+        var engItem = t.closest(".engine");
+        if (engItem && !engItem.closest(".enav-ce-grid") && engineKeyOf(engItem) === "customConfig") {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          openEngineManager("");
+          return;
+        }
       }
       schedule();
     }, true);
-    document.addEventListener("keydown", function () { schedule(); }, true);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && isEngineManagerOpen()) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+        closeEngineManager();
+        return;
+      }
+      schedule();
+    }, true);
     setInterval(scan, 900);
     schedule();
   }
