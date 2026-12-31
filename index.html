@@ -51,27 +51,13 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
 </style>
   <link rel="manifest" href="manifest.webmanifest">
   <style id="enav-unified">
-    /* 纯黑极简视觉：无壁纸、无高斯模糊 */
-    html, html[theme], body, #app { background-color: #0a0b0d !important; }
-    .cover, .cover .gray { background: #0a0b0d !important; }
+    /* 结构 / 布局样式（配色与主题变量统一在下方 enav-theme-b 中定义） */
     /* 不能 display:none：动画结束事件负责解除主界面的 pointer-events 锁定 */
     .cover .background { opacity: 0 !important; }
     #main { pointer-events: auto !important; }
     *, *::before, *::after {
       -webkit-backdrop-filter: none !important;
       backdrop-filter: none !important;
-    }
-    html, html[theme] {
-      --body-background-color: #0a0b0d !important;
-      --main-text-color: #e6e8ec !important;
-      --main-text-grey-color: #9aa1ab !important;
-      --main-text-hover-color: #ffffff !important;
-      --main-background-color: #121418 !important;
-      --main-background-light-color: #121418 !important;
-      --main-background-hover-color: #232830 !important;
-      --main-input-hover-color: #1a1d23 !important;
-      --main-box-shadow: 0 0 0 1px #1e232b !important;
-      --main-text-shadow: none !important;
     }
     /* 搜索框与书签菜单同屏显示（box 状态）；时间日期已隐藏，菜单上移放大 */
     #main.main-box .date-time { display: none !important; }
@@ -115,11 +101,9 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       line-height: 34px !important;
       font-size: 14px !important;
       border-radius: 10px !important;
-      color: #9aa1ab !important;
       transition: background-color .15s, color .15s;
     }
-    #main .all-box .n-tabs-tab:hover { color: #e6e8ec !important; background-color: #161a20 !important; }
-    #main .all-box .n-tabs-tab.n-tabs-tab--active { color: #ffffff !important; background-color: #1d232c !important; font-weight: 600; }
+    #main .all-box .n-tabs-tab.n-tabs-tab--active { font-weight: 600; }
     #main .all-box .n-tabs-bar { display: none !important; }
     /* 全部收起 / 新增分组 提到标签同一排右侧 */
     #main.main-box .all-box .n-tabs-pane-wrapper { overflow: visible !important; }
@@ -160,14 +144,11 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       opacity: 1 !important;
       z-index: 20 !important;
       border-radius: 10px;
-      background-color: #181c22 !important;
-      box-shadow: inset 0 0 0 1px #2a303a;
       color: #e6e8ec !important;
       font-size: 20px !important;
       cursor: pointer;
       transition: background-color .2s;
     }
-    #main.main-box .settings-shortcut:hover { background-color: #262c36 !important; }
     /* 点击搜索框不再跳转：联想词与搜索引擎选择在搜索框下方就地展开 */
     #main.main-box .search-input { z-index: 6; }
     #main.main-box .search-input .suggestions,
@@ -254,12 +235,6 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       opacity: 1;
     }
     .enav-collapse-btn[aria-expanded="false"] .enav-chev { transform: rotate(-45deg) translate(-2px, -2px); }
-    /* 纯黑极简：面板与卡片层次（无模糊、纯色） */
-    #main.main-box .search-input .all { background-color: #121418 !important; box-shadow: inset 0 0 0 1px #232830; }
-    #main.main-box > .main-box { background-color: #0d0f13 !important; box-shadow: inset 0 0 0 1px #1c2028; }
-    #main.main-box .shortcut-group { background-color: #121418 !important; box-shadow: inset 0 0 0 1px #1c2028 !important; }
-    #main.main-box .shortcut-item { background-color: #181c22 !important; box-shadow: inset 0 0 0 1px #232830 !important; }
-    #main.main-box .shortcut-item:hover { background-color: #222833 !important; }
     /* 全部分组：文件夹货架 */
     #main .enav-regular-section > .group-list { display: none !important; }
     #main .enav-folders {
@@ -277,22 +252,19 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       height: 74px;
       padding: 0 14px;
       border-radius: 12px;
-      background-color: #121418;
-      box-shadow: inset 0 0 0 1px #1c2028;
       cursor: pointer;
       user-select: none;
       transition: background-color .15s, box-shadow .15s, transform .15s;
     }
-    #main .enav-folder:hover { background-color: #1a1f27; box-shadow: inset 0 0 0 1px #2f3846; }
     #main .enav-folder:active { transform: scale(.99); }
     #main .enav-folder.dragging { opacity: .4; }
     #main .enav-folder-ico { width: 36px; height: 36px; flex: none; display: inline-flex; align-items: center; justify-content: center; }
     #main .enav-folder-ico svg { width: 34px; height: 34px; fill: #c9a25e; display: block; }
     #main .enav-folder-ico svg .ef-front { fill: #d8b673; }
     #main .enav-folder-meta { display: flex; flex-direction: column; gap: 3px; min-width: 0; flex: 1; }
-    #main .enav-folder-name { font-size: 14px; font-weight: 600; color: #e6e8ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #main .enav-folder-count { font-size: 12px; color: #8d95a1; }
-    #main .enav-folder-grip { flex: none; color: #535b68; font-size: 12px; letter-spacing: -2px; opacity: .8; }
+    #main .enav-folder-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #main .enav-folder-count { font-size: 12px; }
+    #main .enav-folder-grip { flex: none; font-size: 12px; letter-spacing: -2px; opacity: .8; }
     /* 拖动文件夹到置顶分区的投放区 */
     #enav-pin-dropzone {
       position: fixed;
@@ -312,9 +284,6 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       gap: 10px;
       height: 56px;
       border-radius: 12px;
-      border: 1px dashed #4a5363;
-      background: rgba(13, 15, 19, .96);
-      color: #aab1bc;
       font-size: 13px;
       box-shadow: 0 12px 30px rgba(0, 0, 0, .5);
       transition: border-color .15s, background-color .15s, color .15s;
@@ -343,7 +312,6 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       align-items: center;
       justify-content: center;
       padding: 24px;
-      background: rgba(0, 0, 0, .66);
       box-sizing: border-box;
       font-family: system-ui, -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
     }
@@ -353,8 +321,6 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       max-height: 82vh;
       display: flex;
       flex-direction: column;
-      background: #0d0f13;
-      border: 1px solid #232a34;
       border-radius: 16px;
       box-shadow: 0 30px 80px rgba(0, 0, 0, .7);
       overflow: hidden;
@@ -364,7 +330,6 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       align-items: center;
       gap: 12px;
       padding: 14px 18px;
-      border-bottom: 1px solid #1c2028;
       flex: none;
     }
     #enav-folder-view .efv-back,
@@ -372,21 +337,16 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       cursor: pointer;
       height: 32px;
       border-radius: 8px;
-      border: 1px solid #2a303a;
-      background: #181c22;
       color: #e6e8ec;
       font-size: 13px;
     }
     #enav-folder-view .efv-back { padding: 0 12px; }
-    #enav-folder-view .efv-back:hover,
-    #enav-folder-view .efv-close:hover { background: #242b36; }
     #enav-folder-view .efv-title {
       display: flex;
       align-items: center;
       gap: 8px;
       font-size: 15px;
       font-weight: 600;
-      color: #e6e8ec;
       min-width: 0;
       white-space: nowrap;
       overflow: hidden;
@@ -395,7 +355,7 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
     #enav-folder-view .efv-folder-ico { flex: none; display: inline-flex; }
     #enav-folder-view .efv-folder-ico svg { width: 22px; height: 22px; fill: #c9a25e; display: block; }
     #enav-folder-view .efv-folder-ico svg .ef-front { fill: #d8b673; }
-    #enav-folder-view .efv-count { font-size: 12px; color: #8d95a1; flex: 1; white-space: nowrap; }
+    #enav-folder-view .efv-count { font-size: 12px; flex: 1; white-space: nowrap; }
     #enav-folder-view .efv-close { width: 32px; padding: 0; font-size: 18px; line-height: 1; flex: none; }
     /* 文件夹弹层标题栏里的原分组操作（⋯ 编辑/置顶/删除分组） */
     #enav-folder-view .efv-group-actions { display: flex; align-items: center; gap: 6px; flex: none; }
@@ -405,15 +365,12 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       width: 32px;
       height: 32px;
       border-radius: 8px;
-      border: 1px solid #2a303a;
-      background: #181c22;
       color: #e6e8ec;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-size: 15px;
     }
-    #enav-folder-view .efv-group-actions .group-action-btn:hover { background: #242b36; }
     #enav-folder-view .efv-group-actions .group-action-btn .i-icon { width: 16px; height: 16px; }
     #enav-folder-view .efv-grid {
       display: grid;
@@ -429,12 +386,9 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       min-height: 48px;
       padding: 0 10px;
       border-radius: 8px;
-      background: #181c22;
-      box-shadow: inset 0 0 0 1px #232830;
       cursor: pointer;
       transition: background-color .15s;
     }
-    #enav-folder-view .efv-item:hover { background: #222833; }
     #enav-folder-view .efv-icon {
       width: 22px;
       height: 22px;
@@ -454,15 +408,8 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
     }
     #enav-folder-view .efv-icon img { width: 20px; height: 20px; object-fit: contain; border-radius: 4px; }
     #enav-folder-view .efv-icon svg { width: 18px; height: 18px; }
-    #enav-folder-view .efv-name { font-size: 13px; color: #e6e8ec; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    #enav-folder-view .efv-empty { grid-column: 1 / -1; padding: 28px 0; text-align: center; color: #8d95a1; font-size: 13px; }
-    #enav-folder-view .efv-add {
-      background: transparent;
-      box-shadow: inset 0 0 0 1px #2a303a;
-      border: 1px dashed #3a4250;
-      color: #aab1bc;
-    }
-    #enav-folder-view .efv-add:hover { background: #161a20; color: #ffffff; }
+    #enav-folder-view .efv-name { font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #enav-folder-view .efv-empty { grid-column: 1 / -1; padding: 28px 0; text-align: center; font-size: 13px; }
     #enav-folder-view .efv-add-plus {
       width: 22px;
       height: 22px;
@@ -494,20 +441,16 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
       align-items: flex-start;
       gap: 10px;
       padding: 12px 18px;
-      border-bottom: 1px solid #1c2028;
       flex: none;
     }
     #enav-folder-view.dragging-item .efv-dropbar { display: flex; }
-    #enav-folder-view .efv-drop-hint { font-size: 12px; color: #9aa1ab; white-space: nowrap; padding-top: 6px; }
+    #enav-folder-view .efv-drop-hint { font-size: 12px; white-space: nowrap; padding-top: 6px; }
     #enav-folder-view .efv-targets { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow-y: auto; flex: 1; }
     #enav-folder-view .efv-target {
       cursor: pointer;
       padding: 5px 10px;
       font-size: 12px;
-      color: #c6ccd6;
-      background: #181c22;
       border-radius: 7px;
-      box-shadow: inset 0 0 0 1px #2a303a;
       white-space: nowrap;
       user-select: none;
       transition: background-color .12s, box-shadow .12s, color .12s;
@@ -559,26 +502,25 @@ html, html[theme] {
 #main.main-box .settings-shortcut:hover { background-color: rgba(66, 86, 122, .92) !important; }
 #main .enav-folder { background-color: rgba(29, 39, 58, .74); box-shadow: inset 0 0 0 1px rgba(160, 180, 220, .32); }
 #main .enav-folder:hover { background-color: rgba(52, 70, 102, .84); box-shadow: inset 0 0 0 1px rgba(200, 215, 245, .52); }
-#main .enav-folder-name { color: #f6f9fd; }
-#main .enav-folder-count { color: #bcc9dd; }
-#main .enav-folder-grip { color: #8b9ab5; }
 #enav-folder-view { background: rgba(5, 8, 14, .68); }
-#enav-folder-view .efv-box { background: #182031; border-color: rgba(160, 180, 220, .34); }
-#enav-folder-view .efv-head, #enav-folder-view .efv-dropbar { border-bottom-color: rgba(160, 180, 220, .22); }
+#enav-folder-view .efv-box { background: #182031; border: 1px solid rgba(160, 180, 220, .34); }
+#enav-folder-view .efv-head, #enav-folder-view .efv-dropbar { border-bottom: 1px solid rgba(160, 180, 220, .22); }
 #enav-folder-view .efv-item { background: rgba(48, 63, 92, .72); box-shadow: inset 0 0 0 1px rgba(170, 190, 230, .34); }
 #enav-folder-view .efv-item:hover { background: rgba(69, 90, 130, .9); }
 #enav-folder-view .efv-name, #enav-folder-view .efv-title { color: #f6f9fd; }
 #enav-folder-view .efv-count { color: #bcc9dd; }
-#enav-folder-view .efv-back, #enav-folder-view .efv-close, #enav-folder-view .efv-group-actions .group-action-btn { background: rgba(44, 58, 84, .9); border-color: rgba(165, 185, 225, .4); }
+#enav-folder-view .efv-back, #enav-folder-view .efv-close, #enav-folder-view .efv-group-actions .group-action-btn { background: rgba(44, 58, 84, .9); border: 1px solid rgba(165, 185, 225, .4); }
 #enav-folder-view .efv-back:hover, #enav-folder-view .efv-close:hover, #enav-folder-view .efv-group-actions .group-action-btn:hover { background: rgba(66, 86, 122, .95); }
 #enav-folder-view .efv-target { background: rgba(44, 58, 84, .9); color: #d8e0ec; box-shadow: inset 0 0 0 1px rgba(165, 185, 225, .4); }
-#enav-pin-dropzone .enav-pin-drop-inner { background: rgba(19, 26, 40, .96); border-color: #6b82ab; color: #d8e0ec; }
+#enav-pin-dropzone .enav-pin-drop-inner { background: rgba(19, 26, 40, .96); border: 1px dashed #6b82ab; color: #d8e0ec; }
+#enav-folder-view .efv-empty { color: #9fb0cc; }
+#enav-folder-view .efv-add { background: transparent; border: 1px dashed rgba(160, 180, 220, .38); color: #c3cddd; }
+#enav-folder-view .efv-add:hover { background: rgba(44, 58, 84, .55); color: #ffffff; }
+#enav-folder-view .efv-drop-hint { color: #bcc9dd; }
 /* 可读性补强：分区标题 / 分组计数 / 文件夹字号 */
 #main .section-title { opacity: 1 !important; color: #d3deee !important; font-size: 13.5px !important; font-weight: 600 !important; letter-spacing: .2px; }
 #main .group-count { opacity: 1 !important; color: #c2cfe1 !important; font-size: 12.5px !important; }
 #main.main-box .shortcut-item { color: #eef3fb !important; }
-#main .enav-folder-name { font-size: 15px !important; }
-#main .enav-folder-count { font-size: 13px !important; }
 
 /* 只放大图标与文字：卡片尺寸/网格/内边距保持原样，让内容撑满卡片高度 */
 /* 文件夹卡片（仍为 74px 高） */
@@ -620,6 +562,13 @@ window._iconfont_svg_string_4182315='<svg><symbol id="icon-edit" viewBox="0 0 10
   var bound = false;
 
   function readData() {
+    try {
+      var app = document.getElementById("app");
+      var pinia = app && app.__vue_app__ && app.__vue_app__.config &&
+        app.__vue_app__.config.globalProperties.$pinia;
+      var store = pinia && pinia._s ? pinia._s.get("siteData") : null;
+      if (store && Array.isArray(store.shortcutData)) return store.shortcutData;
+    } catch (e) {}
     try {
       var d = JSON.parse(localStorage.getItem("siteData") || "{}");
       return Array.isArray(d.shortcutData) ? d.shortcutData : [];
@@ -679,6 +628,12 @@ window._iconfont_svg_string_4182315='<svg><symbol id="icon-edit" viewBox="0 0 10
     var it = items[i];
     if (!it) return;
     hide();
+    // 直接打开匹配到的书签链接：同名捷径或文件夹内书签都不会再命中错误的那一条
+    if (it.url) {
+      window.open(it.url, "_blank", "noopener");
+      return;
+    }
+    // 仅在没有链接时才尝试点击同名卡片
     var tiles = document.querySelectorAll("#main .shortcut-item");
     for (var k = 0; k < tiles.length; k++) {
       var nm = tiles[k].querySelector(".name");
@@ -687,7 +642,6 @@ window._iconfont_svg_string_4182315='<svg><symbol id="icon-edit" viewBox="0 0 10
         return;
       }
     }
-    window.open(it.url, "_blank", "noopener");
   }
 
   function update() {
@@ -1725,8 +1679,8 @@ window._iconfont_svg_string_4182315='<svg><symbol id="icon-edit" viewBox="0 0 10
 })();
 </script>
   <!-- 云同步增强：只需 GitHub Token，自动创建/关联 Gist -->
-  <script src="cloud-sync-token.js?v=2"></script>
-<script src="shortcut-tools.js?v=5"></script>
+  <script src="cloud-sync-token.js?v=3"></script>
+<script src="shortcut-tools.js?v=6"></script>
   <script>
 (function () {
   if (window.__enavSyncGuardInstalled) return;
