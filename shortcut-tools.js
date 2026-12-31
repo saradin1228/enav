@@ -6,7 +6,8 @@
  * 3. 支持为每个捷径自定义图标（图片链接 / 上传本地图片，自动压缩为 64px），
  *    图标保存在捷径对象的 icon 字段中，随 siteData 一起本地持久化与云同步；
  * 4. 自定义搜索引擎支持多个（名称 / 地址 / 图标），增删改并即时启用；未自定义图标时自动用网站 favicon；
- * 5. 搜索引擎下拉列表支持删除不需要的内置引擎（悬停显示 ×，可一键恢复）。
+ * 5. 搜索引擎下拉列表支持删除不需要的内置引擎（悬停显示 ×，可一键恢复）；
+ * 6. 搜索引擎列表（自定义引擎含图标、已删除的内置引擎）随云同步备份与恢复。
  */
 (function () {
   "use strict";
@@ -1002,38 +1003,48 @@
     }
   }
 
+  function normalizeEngineList(arr) {
+    if (!Array.isArray(arr)) return [];
+    var out = [], seen = {};
+    for (var i = 0; i < arr.length; i++) {
+      var e = arr[i];
+      if (!e || typeof e !== "object" || !e.url) continue;
+      var id = String(e.id || "") || newEngineId();
+      while (seen[id]) id = newEngineId();
+      seen[id] = 1;
+      var url = String(e.url).trim();
+      out.push({
+        id: id,
+        name: String(e.name || "").trim() || deriveName(url) || hostFromUrl(url) || "自定义引擎",
+        url: url,
+        icon: typeof e.icon === "string" ? e.icon : ""
+      });
+    }
+    return out;
+  }
+
   function loadCustomEngines() {
     try {
       var a = JSON.parse(localStorage.getItem(CUSTOM_ENGINES_KEY) || "[]");
-      if (!Array.isArray(a)) return [];
-      var out = [], seen = {};
-      for (var i = 0; i < a.length; i++) {
-        var e = a[i];
-        if (!e || typeof e !== "object" || !e.url) continue;
-        var id = String(e.id || "") || newEngineId();
-        while (seen[id]) id = newEngineId();
-        seen[id] = 1;
-        var url = String(e.url).trim();
-        out.push({
-          id: id,
-          name: String(e.name || "").trim() || deriveName(url) || hostFromUrl(url) || "自定义引擎",
-          url: url,
-          icon: typeof e.icon === "string" ? e.icon : ""
-        });
-      }
-      return out;
+      return normalizeEngineList(a);
     } catch (err) { return []; }
   }
 
-  function saveCustomEngines(list) {
+  function rawWriteCustomEngines(list) {
     try {
       if (!list || !list.length) localStorage.removeItem(CUSTOM_ENGINES_KEY);
       else localStorage.setItem(CUSTOM_ENGINES_KEY, JSON.stringify(list));
       return true;
-    } catch (err) {
+    } catch (err) { return false; }
+  }
+
+  function saveCustomEngines(list) {
+    if (!rawWriteCustomEngines(list)) {
       toast("error", "保存失败：浏览器存储空间不足，请改小图片或减少自定义引擎");
       return false;
     }
+    pushCustomEnginesToStore(list || []);
+    return true;
   }
 
   function getCustomEngineById(id) {
@@ -1085,8 +1096,11 @@
         url: url,
         icon: oldIcon || ""
       });
-      if (saveCustomEngines(list) && oldIcon) {
-        try { localStorage.removeItem(ENGINE_ICON_KEY); } catch (e) {}
+      if (saveCustomEngines(list)) {
+        legacyEngineMigrated = true;
+        if (oldIcon) {
+          try { localStorage.removeItem(ENGINE_ICON_KEY); } catch (e) {}
+        }
       }
     } catch (e) {}
   }
@@ -1555,6 +1569,180 @@
     } catch (e) { return null; }
   }
 
+  /* ---------------- 搜索引擎列表云同步 ----------------
+   * 列表本身存在 localStorage（enavCustomEngines / enavHiddenEngines），
+   * 同时镜像到 setData 的 customEngines / hiddenEngines 字段：
+   *   - 主程序自动上传 / 手动上传会把这些字段一起写进 Gist；
+   *   - 云端恢复（新设备 / 下载覆盖）会写回 setData，这里监听到变化后落盘并刷新界面。
+   * 启动时把本地列表写入 setData 不会触发一次多余的自动上传（临时关闭 autoSync）。
+   */
+
+  var SYNC_ENGINES_KEY = "customEngines";
+  var SYNC_HIDDEN_KEY = "hiddenEngines";
+  var syncReady = false;
+  var syncSuppressing = false;
+  var syncRestoreTimer = null;
+  var legacyEngineMigrated = false;
+
+  function hasOwn(obj, key) {
+    return !!obj && Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
+  function suppressBootUpload(st) {
+    if (!st || !st.autoSync) return;
+    try {
+      st.autoSync = false;
+      syncSuppressing = true;
+      if (syncRestoreTimer) clearTimeout(syncRestoreTimer);
+      syncRestoreTimer = setTimeout(function () {
+        syncRestoreTimer = null;
+        if (!syncSuppressing) return;
+        syncSuppressing = false;
+        try {
+          var s = getSetStore();
+          if (s && !s.autoSync) s.autoSync = true;
+        } catch (e) {}
+      }, 800);
+    } catch (e) {}
+  }
+
+  function pushCustomEnginesToStore(list) {
+    if (!syncReady) return;
+    var st = getSetStore();
+    if (!st || !st.$state) return;
+    try {
+      list = list || [];
+      if (hasOwn(st.$state, SYNC_ENGINES_KEY) && JSON.stringify(st.$state[SYNC_ENGINES_KEY]) === JSON.stringify(list)) return;
+      st.$state[SYNC_ENGINES_KEY] = list;
+    } catch (e) {}
+  }
+
+  function pushHiddenEnginesToStore(list) {
+    if (!syncReady) return;
+    var st = getSetStore();
+    if (!st || !st.$state) return;
+    try {
+      list = list || [];
+      if (hasOwn(st.$state, SYNC_HIDDEN_KEY) && JSON.stringify(st.$state[SYNC_HIDDEN_KEY]) === JSON.stringify(list)) return;
+      st.$state[SYNC_HIDDEN_KEY] = list;
+    } catch (e) {}
+  }
+
+  function applySyncedEngines(norm, remoteJson) {
+    var cur = loadCustomEngines();
+    var curJson = JSON.stringify(cur);
+    var normJson = JSON.stringify(norm);
+    if (normJson !== curJson) {
+      rawWriteCustomEngines(norm);
+      if (isEngineManagerOpen()) {
+        if (mgrEditId && !getCustomEngineById(mgrEditId)) {
+          mgrEditId = "";
+          fillManagerForm("");
+        }
+        refreshManagerList();
+      }
+      toast("success", "已同步搜索引擎列表（" + norm.length + " 个）");
+      schedule();
+    }
+    if (remoteJson !== undefined && normJson !== remoteJson) {
+      try {
+        var st = getSetStore();
+        if (st && st.$state) st.$state[SYNC_ENGINES_KEY] = norm;
+      } catch (e) {}
+    }
+  }
+
+  function applySyncedHidden(norm, remoteJson) {
+    var cur = getHiddenEngines();
+    var curJson = JSON.stringify(cur);
+    var normJson = JSON.stringify(norm);
+    if (normJson !== curJson) {
+      rawWriteHiddenEngines(norm);
+      schedule();
+    }
+    if (remoteJson !== undefined && normJson !== remoteJson) {
+      try {
+        var st = getSetStore();
+        if (st && st.$state) st.$state[SYNC_HIDDEN_KEY] = norm;
+      } catch (e) {}
+    }
+  }
+
+  function pullSyncState() {
+    var st = getSetStore();
+    if (!st || !st.$state) return;
+    var s = st.$state;
+
+    if (!syncReady) {
+      var localList = loadCustomEngines();
+      var localHidden = getHiddenEngines();
+      var localListJson = JSON.stringify(localList);
+      var localHiddenJson = JSON.stringify(localHidden);
+      var hasList = hasOwn(s, SYNC_ENGINES_KEY);
+      var hasHidden = hasOwn(s, SYNC_HIDDEN_KEY);
+      var storeList = hasList && Array.isArray(s[SYNC_ENGINES_KEY]) ? normalizeEngineList(s[SYNC_ENGINES_KEY]) : null;
+      var storeHidden = hasHidden && Array.isArray(s[SYNC_HIDDEN_KEY]) ? normalizeHiddenList(s[SYNC_HIDDEN_KEY]) : null;
+      var storeListJson = storeList ? JSON.stringify(storeList) : "";
+      var storeHiddenJson = storeHidden ? JSON.stringify(storeHidden) : "";
+
+      // 本地没有但 setData 里有（例如上次只写进 setData）：先采纳 setData，避免误删
+      if (!localList.length && storeList && storeList.length) {
+        rawWriteCustomEngines(storeList);
+        localList = storeList;
+        localListJson = storeListJson;
+      }
+      if (!localHidden.length && storeHidden && storeHidden.length) {
+        rawWriteHiddenEngines(storeHidden);
+        localHidden = storeHidden;
+        localHiddenJson = storeHiddenJson;
+      }
+
+      var needPush = false;
+      if (!hasList || JSON.stringify(s[SYNC_ENGINES_KEY]) !== localListJson) needPush = true;
+      if (!hasHidden || JSON.stringify(s[SYNC_HIDDEN_KEY]) !== localHiddenJson) needPush = true;
+      // 规范化本地存储（补齐缺失的 id 等），保证后续比较稳定
+      rawWriteCustomEngines(localList);
+      rawWriteHiddenEngines(localHidden);
+      syncReady = true;
+      if (needPush) {
+        // 若本地数据本来就是干净的（无历史迁移），启动时仅回填字段，不额外触发一次云端上传
+        var shouldUpload = legacyEngineMigrated || !st.autoSync || !st.hasSynced;
+        if (!shouldUpload) suppressBootUpload(st);
+        try {
+          if (JSON.stringify(s[SYNC_ENGINES_KEY]) !== localListJson) s[SYNC_ENGINES_KEY] = localList;
+          if (JSON.stringify(s[SYNC_HIDDEN_KEY]) !== localHiddenJson) s[SYNC_HIDDEN_KEY] = localHidden;
+        } catch (e) {}
+      } else {
+        // 规范化后回写一次，保证后续比较稳定
+        try {
+          if (storeList && storeListJson !== JSON.stringify(s[SYNC_ENGINES_KEY])) s[SYNC_ENGINES_KEY] = storeList;
+          if (storeHidden && storeHiddenJson !== JSON.stringify(s[SYNC_HIDDEN_KEY])) s[SYNC_HIDDEN_KEY] = storeHidden;
+        } catch (e) {}
+      }
+      return;
+    }
+
+    // 运行期：检测由云端恢复 / 下载覆盖写入 setData 的变化
+    if (hasOwn(s, SYNC_ENGINES_KEY)) {
+      var remoteList = s[SYNC_ENGINES_KEY];
+      if (Array.isArray(remoteList)) {
+        var normList = normalizeEngineList(remoteList);
+        applySyncedEngines(normList, JSON.stringify(remoteList));
+      }
+    } else {
+      try { s[SYNC_ENGINES_KEY] = loadCustomEngines(); } catch (e) {}
+    }
+    if (hasOwn(s, SYNC_HIDDEN_KEY)) {
+      var remoteHidden = s[SYNC_HIDDEN_KEY];
+      if (Array.isArray(remoteHidden)) {
+        var normHidden = normalizeHiddenList(remoteHidden);
+        applySyncedHidden(normHidden, JSON.stringify(remoteHidden));
+      }
+    } else {
+      try { s[SYNC_HIDDEN_KEY] = getHiddenEngines(); } catch (e) {}
+    }
+  }
+
   function engineKeyOf(el) {
     if (!el) return "";
     var nameEl = el.querySelector(":scope > .name");
@@ -1570,23 +1758,32 @@
     return m ? m[1].toLowerCase() : "";
   }
 
+  function normalizeHiddenList(a) {
+    if (!Array.isArray(a)) return [];
+    var out = [];
+    for (var i = 0; i < a.length; i++) {
+      if (typeof a[i] === "string" && a[i] && out.indexOf(a[i]) < 0) out.push(a[i]);
+    }
+    return out;
+  }
+
   function getHiddenEngines() {
     try {
-      var a = JSON.parse(localStorage.getItem(HIDDEN_ENGINES_KEY) || "[]");
-      if (!Array.isArray(a)) return [];
-      var out = [];
-      for (var i = 0; i < a.length; i++) {
-        if (typeof a[i] === "string" && a[i] && out.indexOf(a[i]) < 0) out.push(a[i]);
-      }
-      return out;
+      return normalizeHiddenList(JSON.parse(localStorage.getItem(HIDDEN_ENGINES_KEY) || "[]"));
     } catch (e) { return []; }
   }
 
-  function saveHiddenEngines(list) {
+  function rawWriteHiddenEngines(list) {
     try {
       if (!list || !list.length) localStorage.removeItem(HIDDEN_ENGINES_KEY);
       else localStorage.setItem(HIDDEN_ENGINES_KEY, JSON.stringify(list));
     } catch (e) {}
+  }
+
+  function saveHiddenEngines(list) {
+    list = normalizeHiddenList(list);
+    rawWriteHiddenEngines(list);
+    pushHiddenEnginesToStore(list);
   }
 
   // 所有内置引擎的 key（按界面顺序）
@@ -1708,6 +1905,7 @@
   }
 
   function scan() {
+    pullSyncState();
     var mod = getOpenModal();
     if (mod) {
       if (mod.type === "shortcut") enhanceShortcutModal(mod.el);
