@@ -519,6 +519,91 @@ window.__ENAV_SEED__={"shortcutData":[{"id":0,"name":"常用","pinned":false,"sh
     #enav-folder-view .efv-add { cursor: pointer; }
     #main .enav-folder.enav-shortcut-over { box-shadow: inset 0 0 0 2px #c9a25e !important; background-color: #1c212a !important; }
   </style>
+  <style id="enav-theme-b">
+/* 主题 B：柔和渐变背景 · 半透明卡片 */
+html, html[theme], body, #app { background-color: #101624 !important; }
+.cover, .cover .gray {
+  background:
+    radial-gradient(1100px 620px at 12% -8%, rgba(84, 122, 212, .55), transparent 62%),
+    radial-gradient(900px 620px at 92% -4%, rgba(150, 96, 196, .45), transparent 58%),
+    radial-gradient(900px 700px at 50% 112%, rgba(44, 122, 140, .38), transparent 60%),
+    linear-gradient(180deg, #141c2d 0%, #0d121c 100%) !important;
+}
+html, html[theme] {
+  --body-background-color: #101624 !important;
+  --main-text-color: #f4f7fc !important;
+  --main-text-grey-color: #c3cddd !important;
+  --main-text-hover-color: #ffffff !important;
+  --main-background-color: rgba(27, 36, 54, .78) !important;
+  --main-background-light-color: rgba(27, 36, 54, .86) !important;
+  --main-background-hover-color: rgba(58, 76, 106, .82) !important;
+  --main-input-hover-color: rgba(44, 58, 84, .82) !important;
+  --main-box-shadow: 0 0 0 1px rgba(160, 180, 220, .30) !important;
+  --main-text-shadow: none !important;
+}
+#main.main-box .search-input .all {
+  background-color: rgba(26, 35, 52, .88) !important;
+  box-shadow: inset 0 0 0 1px rgba(165, 185, 225, .36), 0 12px 32px rgba(0, 0, 0, .38) !important;
+}
+#main.main-box > .main-box {
+  background-color: rgba(19, 26, 40, .72) !important;
+  box-shadow: inset 0 0 0 1px rgba(160, 180, 220, .30), 0 22px 60px rgba(0, 0, 0, .42) !important;
+}
+#main.main-box .shortcut-group { background-color: rgba(29, 39, 58, .76) !important; box-shadow: inset 0 0 0 1px rgba(160, 180, 220, .30) !important; }
+#main.main-box .shortcut-item { background-color: rgba(48, 63, 92, .68) !important; box-shadow: inset 0 0 0 1px rgba(170, 190, 230, .34) !important; }
+#main.main-box .shortcut-item:hover { background-color: rgba(69, 90, 130, .85) !important; box-shadow: inset 0 0 0 1px rgba(200, 215, 245, .5) !important; }
+#main .all-box .n-tabs-tab { color: #c3cddd !important; }
+#main .all-box .n-tabs-tab:hover { color: #ffffff !important; background-color: rgba(58, 76, 106, .55) !important; }
+#main .all-box .n-tabs-tab.n-tabs-tab--active { color: #ffffff !important; background-color: rgba(84, 110, 160, .72) !important; }
+#main.main-box .settings-shortcut { background-color: rgba(44, 58, 84, .86) !important; box-shadow: inset 0 0 0 1px rgba(165, 185, 225, .4); }
+#main.main-box .settings-shortcut:hover { background-color: rgba(66, 86, 122, .92) !important; }
+#main .enav-folder { background-color: rgba(29, 39, 58, .74); box-shadow: inset 0 0 0 1px rgba(160, 180, 220, .32); }
+#main .enav-folder:hover { background-color: rgba(52, 70, 102, .84); box-shadow: inset 0 0 0 1px rgba(200, 215, 245, .52); }
+#main .enav-folder-name { color: #f6f9fd; }
+#main .enav-folder-count { color: #bcc9dd; }
+#main .enav-folder-grip { color: #8b9ab5; }
+#enav-folder-view { background: rgba(5, 8, 14, .68); }
+#enav-folder-view .efv-box { background: #182031; border-color: rgba(160, 180, 220, .34); }
+#enav-folder-view .efv-head, #enav-folder-view .efv-dropbar { border-bottom-color: rgba(160, 180, 220, .22); }
+#enav-folder-view .efv-item { background: rgba(48, 63, 92, .72); box-shadow: inset 0 0 0 1px rgba(170, 190, 230, .34); }
+#enav-folder-view .efv-item:hover { background: rgba(69, 90, 130, .9); }
+#enav-folder-view .efv-name, #enav-folder-view .efv-title { color: #f6f9fd; }
+#enav-folder-view .efv-count { color: #bcc9dd; }
+#enav-folder-view .efv-back, #enav-folder-view .efv-close, #enav-folder-view .efv-group-actions .group-action-btn { background: rgba(44, 58, 84, .9); border-color: rgba(165, 185, 225, .4); }
+#enav-folder-view .efv-back:hover, #enav-folder-view .efv-close:hover, #enav-folder-view .efv-group-actions .group-action-btn:hover { background: rgba(66, 86, 122, .95); }
+#enav-folder-view .efv-target { background: rgba(44, 58, 84, .9); color: #d8e0ec; box-shadow: inset 0 0 0 1px rgba(165, 185, 225, .4); }
+#enav-pin-dropzone .enav-pin-drop-inner { background: rgba(19, 26, 40, .96); border-color: #6b82ab; color: #d8e0ec; }
+/* 可读性补强：分区标题 / 分组计数 / 文件夹字号 */
+#main .section-title { opacity: 1 !important; color: #d3deee !important; font-size: 13.5px !important; font-weight: 600 !important; letter-spacing: .2px; }
+#main .group-count { opacity: 1 !important; color: #c2cfe1 !important; font-size: 12.5px !important; }
+#main.main-box .shortcut-item { color: #eef3fb !important; }
+#main .enav-folder-name { font-size: 15px !important; }
+#main .enav-folder-count { font-size: 13px !important; }
+
+/* 只放大图标与文字：卡片尺寸/网格/内边距保持原样，让内容撑满卡片高度 */
+/* 文件夹卡片（仍为 74px 高） */
+#main .enav-folder .enav-folder-ico { width: 46px; height: 46px; }
+#main .enav-folder .enav-folder-ico svg { width: 44px; height: 44px; }
+#main .enav-folder .enav-folder-name { font-size: 19px; line-height: 1.15; }
+#main .enav-folder .enav-folder-count { font-size: 13.5px; color: #c9d5e6; }
+#main .enav-folder .enav-folder-grip { font-size: 15px; color: #93a3bd; }
+
+/* 置顶捷径卡片（仍为 48px 高） */
+#main.main-box .shortcut-item { font-size: 16px; font-weight: 600; }
+#main.main-box .shortcut-item .name { font-size: 16px; font-weight: 600; line-height: 1.2; }
+#main.main-box .shortcut-item .shortcut-icon { width: 32px; height: 32px; min-width: 32px; }
+#main.main-box .shortcut-item .shortcut-icon img { width: 30px; height: 30px; border-radius: 7px; }
+#main.main-box .shortcut-item .shortcut-icon .i-icon { font-size: 28px; width: 1em; height: 1em; }
+
+/* 文件夹弹层里的捷径（仍为 48px 高） */
+#enav-folder-view .efv-item { font-size: 16px; font-weight: 600; }
+#enav-folder-view .efv-icon { width: 32px; height: 32px; }
+#enav-folder-view .efv-icon .shortcut-icon { width: 30px; height: 30px; }
+#enav-folder-view .efv-icon img { width: 28px; height: 28px; border-radius: 7px; }
+#enav-folder-view .efv-icon svg { width: 26px; height: 26px; }
+#enav-folder-view .efv-name { font-size: 16px; font-weight: 600; line-height: 1.2; }
+#enav-folder-view .efv-add-plus { width: 28px; height: 28px; font-size: 24px; }
+  </style>
 </head>
 
 <body>
