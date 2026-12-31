@@ -15,6 +15,8 @@
   var movedActions = null;
   var folderCurrentName = "";
   var dragShortcutInfo = null;
+  var folderSig = "";
+  var folderMenuSource = "";
 
   function getOrder() {
     try {
@@ -302,8 +304,19 @@
       if (!modal || !modal.classList.contains("show")) return;
       var t = e.target;
       if (!t || !t.closest) return;
+      if (t.closest(".efv-group-actions")) {
+        folderMenuSource = "group";
+      }
       if (t.closest(".n-dropdown-option")) {
-        setTimeout(closeFolder, 120);
+        // 捷径右键菜单里的「删除」：保留文件夹弹层，确认删除后原地刷新内容
+        var opt = t.closest(".n-dropdown-option");
+        var optTxt = (opt.textContent || "").trim();
+        var keepFolder = folderMenuSource === "shortcut" && /删除|刪除|delete/i.test(optTxt);
+        if (keepFolder) {
+          folderMenuSource = "";
+        } else {
+          setTimeout(closeFolder, 120);
+        }
       } else if (t.closest("#enav-folder-view .efv-group-actions .group-action-btn:not(.more)")) {
         setTimeout(closeFolder, 80);
       }
@@ -367,6 +380,7 @@
     ensureModal();
     if (movedActions) closeFolder();
     folderCurrentName = name;
+    folderMenuSource = "";
     dragShortcutInfo = null;
     modal.classList.remove("dragging-item");
     // 把原分组标题栏的操作按钮（⋯ 编辑/置顶/删除分组）临时移到弹层标题栏，保留原有事件
@@ -376,8 +390,6 @@
       actions.classList.add("efv-group-actions");
       modal.querySelector(".efv-head").insertBefore(actions, modal.querySelector("#efv-close"));
     }
-    var tiles = Array.prototype.slice.call(group.querySelectorAll(".shortcut-item:not(.add-card)"));
-    currentTiles = tiles;
     var titleEl = modal.querySelector(".efv-title");
     titleEl.innerHTML = "";
     var ico = document.createElement("span");
@@ -387,6 +399,25 @@
     var txt = document.createElement("span");
     txt.textContent = name;
     titleEl.appendChild(txt);
+
+    renderFolderContent(group, name);
+    modal.classList.add("show");
+  }
+
+  function folderSigOf(group) {
+    var tiles = group ? group.querySelectorAll(".shortcut-item:not(.add-card)") : [];
+    var parts = [];
+    for (var i = 0; i < tiles.length; i++) {
+      var nm = tiles[i].querySelector(".name");
+      parts.push((nm ? nm.textContent.trim() : "") + "\u0001" + i);
+    }
+    return parts.join("\u0002") + "|" + (group && group.querySelector(".shortcut-item.add-card") ? "1" : "0");
+  }
+
+  function renderFolderContent(group, name) {
+    var tiles = Array.prototype.slice.call(group.querySelectorAll(".shortcut-item:not(.add-card)"));
+    currentTiles = tiles;
+    folderSig = folderSigOf(group);
     modal.querySelector(".efv-count").textContent = tiles.length + " 个捷径";
 
     var grid = modal.querySelector(".efv-grid");
@@ -407,6 +438,7 @@
       item.addEventListener("contextmenu", function (e) {
         e.preventDefault();
         e.stopPropagation();
+        folderMenuSource = "shortcut";
         try {
           tile.dispatchEvent(new MouseEvent("contextmenu", {
             bubbles: true,
@@ -478,8 +510,20 @@
       });
       grid.appendChild(addItem);
     }
+  }
 
-    modal.classList.add("show");
+  // 弹层打开期间，分组里的捷径发生增删改（如右键删除确认后）时原地刷新列表与数量
+  function refreshFolderView() {
+    if (!modal || !modal.classList.contains("show")) return;
+    var name = folderCurrentName;
+    if (!name) return;
+    var group = findDomGroup(name);
+    if (!group) {
+      closeFolder();
+      return;
+    }
+    if (folderSigOf(group) === folderSig) return;
+    renderFolderContent(group, name);
   }
 
   function closeFolder() {
@@ -493,6 +537,9 @@
       }
     }
     dragShortcutInfo = null;
+    folderCurrentName = "";
+    folderMenuSource = "";
+    folderSig = "";
     if (modal) {
       modal.classList.remove("show");
       modal.classList.remove("dragging-item");
@@ -668,6 +715,7 @@
     setTimeout(function () {
       scheduled = false;
       try { syncRegularSections(); } catch (e) {}
+      try { refreshFolderView(); } catch (e) {}
     }, 120);
   }
 
