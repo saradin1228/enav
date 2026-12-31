@@ -253,7 +253,10 @@
     var settings = payload.settings || {};
     Object.keys(settings).forEach(function (k) {
       if (EXCL.indexOf(k) >= 0) return;
-      if (Object.prototype.hasOwnProperty.call(setStore.$state, k)) setStore.$state[k] = settings[k];
+      // customEngines / hiddenEngines 由 shortcut-tools.js 维护，可能尚未挂到 $state 上
+      if (Object.prototype.hasOwnProperty.call(setStore.$state, k) || k === "customEngines" || k === "hiddenEngines") {
+        setStore.$state[k] = settings[k];
+      }
     });
   }
 
