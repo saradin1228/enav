@@ -5,7 +5,8 @@
  * 2. 隐藏「添加/编辑捷径」弹窗里对普通用户无意义的 ID 输入框；
  * 3. 支持为每个捷径自定义图标（图片链接 / 上传本地图片，自动压缩为 64px），
  *    图标保存在捷径对象的 icon 字段中，随 siteData 一起本地持久化与云同步；
- * 4. 自定义搜索引擎也支持设置图标（保存在 localStorage）。
+ * 4. 自定义搜索引擎也支持设置图标：未自定义时自动使用该搜索引擎网站的默认图标（favicon），
+ *    自定义图标保存在 localStorage。
  */
 (function () {
   "use strict";
@@ -358,7 +359,7 @@
     wrap.setAttribute("data-kind", kind);
     var labelText = kind === "engine" ? "自定义图标" : "捷径图标";
     var placeholder = kind === "engine"
-      ? "图片链接（留空使用默认图标）"
+      ? "图片链接（留空自动使用网站图标）"
       : "图片链接（留空使用网站默认图标）";
     wrap.dataset.ph = placeholder;
     wrap.innerHTML =
@@ -373,7 +374,7 @@
       '<input type="file" class="enav-icon-file" accept="image/*" hidden>' +
       '</div><div class="enav-icon-hint">' +
       (kind === "engine"
-        ? "可粘贴图片地址，或上传本地图片（自动压缩到 64px 内，保存在本机浏览器）"
+        ? "留空时自动使用该搜索引擎网站的默认图标；也可粘贴图片地址或上传本地图片（压缩到 64px 内，保存在本机浏览器）"
         : "可粘贴图片地址，或上传本地图片（自动压缩到 64px 内，保存在当前浏览器）") +
       "</div>" +
       "</div>";
@@ -420,13 +421,16 @@
     var r = iconInputs(field);
     if (!r.img) return;
     val = String(val || "").trim();
+    var curSrc = r.img.getAttribute("src") || "";
     if (!val) {
+      if (!curSrc && r.img.hidden && r.ph.textContent === "默认") return;
       r.img.hidden = true;
       r.ph.hidden = false;
       r.ph.textContent = "默认";
       try { r.img.removeAttribute("src"); } catch (e) {}
       return;
     }
+    if (curSrc === val && !r.img.hidden) return;
     r.img.onload = function () { r.ph.hidden = true; r.img.hidden = false; };
     r.img.onerror = function () { r.img.hidden = true; r.ph.hidden = false; r.ph.textContent = "无法加载"; };
     r.ph.hidden = true;
@@ -671,6 +675,33 @@
     try { return localStorage.getItem(ENGINE_ICON_KEY) || ""; } catch (e) { return ""; }
   }
 
+  // 当前自定义搜索引擎地址（优先读 setData store，其次读其本地持久化副本）
+  function getEngineUrl() {
+    try {
+      var p = getPinia();
+      var st = p ? p._s.get("setData") : null;
+      if (st && st.customEngineUrl) return String(st.customEngineUrl).trim();
+    } catch (e) {}
+    try {
+      var raw = JSON.parse(localStorage.getItem("setData") || "null");
+      if (raw && raw.customEngineUrl) return String(raw.customEngineUrl).trim();
+    } catch (e) {}
+    return "";
+  }
+
+  function defaultEngineIconFrom(url) {
+    var host = hostFromUrl(url);
+    if (!host) return "";
+    return "https://favicon.im/" + host + "?larger=true";
+  }
+
+  // 引擎图标：优先用户自定义的图标，否则自动取该搜索引擎网站的默认图标（favicon）
+  function effectiveEngineIcon() {
+    var custom = getStoredEngineIcon();
+    if (custom) return custom;
+    return defaultEngineIconFrom(getEngineUrl());
+  }
+
   function saveEngineIcon(icon) {
     try {
       if (icon) localStorage.setItem(ENGINE_ICON_KEY, icon);
@@ -688,6 +719,7 @@
       urlItem = modal.querySelector(".n-form-item");
     }
     if (!urlItem) return;
+    var urlInput = inputOf(urlItem);
     var field = modal.querySelector(".enav-icon-form-item");
     if (!field) {
       field = buildIconField("engine");
@@ -695,10 +727,30 @@
     }
     bindIconField(field, modal, "engine");
     var r = iconInputs(field);
+
+    // 未填自定义图标时，预览框自动显示该搜索引擎网站的默认图标
+    function previewAuto() {
+      if (fieldIconValue(field)) return;
+      var u = urlInput ? urlInput.value.trim() : "";
+      var auto = defaultEngineIconFrom(u) || defaultEngineIconFrom(getEngineUrl());
+      updatePreview(field, auto);
+    }
+    if (urlInput && !urlInput.__enavEngBound) {
+      urlInput.__enavEngBound = true;
+      var onUrl = function () { previewAuto(); };
+      urlInput.addEventListener("input", onUrl);
+      urlInput.addEventListener("change", onUrl);
+    }
+    if (r.clear && !r.clear.__enavEngBound) {
+      r.clear.__enavEngBound = true;
+      r.clear.addEventListener("click", function () { setTimeout(previewAuto, 0); });
+    }
     if (!modal.__enavEngineInit) {
       modal.__enavEngineInit = true;
       setFieldIcon(field, getStoredEngineIcon());
     }
+    previewAuto();
+
     bindPositiveAction(modal, {
       name: "engine",
       capture: function () { return { icon: fieldIconValue(field) }; },
@@ -798,6 +850,7 @@
       img.className = "enav-engine-icon";
       img.alt = "";
       img.onerror = function () {
+        img.dataset.enavFailed = icon;
         img.style.display = "none";
         if (svg) svg.style.display = "";
       };
@@ -826,7 +879,7 @@
   }
 
   function applyEngineIcons() {
-    var icon = getStoredEngineIcon();
+    var icon = effectiveEngineIcon();
     // 搜索框当前引擎图标
     var boxIcon = document.querySelector("#main .search-input .engine");
     if (boxIcon) {
