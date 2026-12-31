@@ -4,10 +4,11 @@
  * 1. 添加捷径时根据站点链接自动填写捷径名称（常见站点内置中文名，其余取域名）；
  * 2. 隐藏「添加/编辑捷径」弹窗里对普通用户无意义的 ID 输入框；
  * 3. 支持为每个捷径自定义图标（图片链接 / 上传本地图片，自动压缩为 64px），
- *    图标保存在捷径对象的 icon 字段中，随 siteData 一起本地持久化与云同步；
+ *    按「链接 + 名称」独立保存在本机浏览器 localStorage（enavCustomIcons），同域名不同捷径互不影响；
  * 4. 自定义搜索引擎支持多个（名称 / 地址 / 图标），增删改并即时启用；未自定义图标时自动用网站 favicon；
  * 5. 搜索引擎下拉列表支持删除不需要的内置引擎（悬停显示 ×，可一键恢复）；
- * 6. 搜索引擎列表（自定义引擎含图标、已删除的内置引擎）随云同步备份与恢复。
+ * 6. 搜索引擎列表（自定义引擎含图标、已删除的内置引擎）随云同步备份与恢复；
+ * 7. 隐藏设置面板里因固定主题/布局而失效的选项（主题与壁纸、时间、自动收缩）。
  */
 (function () {
   "use strict";
@@ -19,13 +20,10 @@
   var HIDDEN_ENGINES_KEY = "enavHiddenEngines";
 
   var SHORTCUT_TITLES = ["添加捷径", "编辑捷径", "新增捷徑", "編輯捷徑", "Add shortcut", "Edit shortcut"];
-  var ENGINE_TITLES = ["自定义搜索引擎", "自訂搜尋引擎", "Custom search engine"];
   var ID_LABELS = ["ID", "id"];
   var NAME_LABELS = ["捷径名称", "捷徑名稱", "Shortcut name"];
   var URL_LABELS = ["站点链接", "站點連結", "URL"];
-  var ENGINE_URL_LABELS = ["搜索引擎地址", "搜尋引擎網址", "Search engine URL"];
   var CANCEL_TEXTS = ["取消", "Cancel"];
-  var CUSTOM_ENGINE_LABELS = ["自定义", "自定义配置", "自訂", "自訂配置", "Custom", "Custom settings", "Custom config"];
   var CUSTOM_ONLY_LABELS = ["自定义", "自訂", "Custom"];
   var CUSTOM_CONFIG_LABELS = ["自定义配置", "自訂配置", "Custom settings", "Custom config"];
 
@@ -76,7 +74,7 @@
   };
 
   var CSS = [
-    ".enav-hidden-field{display:none !important}",
+    ".enav-hidden-field,.enav-hidden-setting{display:none !important}",
     ".enav-icon-form-item{display:grid !important;grid-template-columns:1fr !important;margin:0 0 6px !important}",
     ".enav-icon-form-item > .n-form-item-label{display:flex;align-items:center;gap:5px;width:auto;height:auto;padding:0 0 6px 2px;font-size:14px;line-height:1.6;color:inherit}",
     ".enav-icon-form-item > .n-form-item-blank{display:flex;flex-direction:column;align-items:stretch;width:100%;min-width:0}",
@@ -257,20 +255,6 @@
     return normHostKey(hostA) === normHostKey(hb);
   }
 
-  function findShortcutByUrl(url) {
-    var target = normalizeUrl(url);
-    var list = allShortcuts();
-    for (var i = 0; i < list.length; i++) {
-      if (normalizeUrl(list[i].url) === target) return list[i];
-    }
-    // 宽松比较：忽略末尾斜杠
-    var t2 = target.replace(/\/+$/, "");
-    for (var j = 0; j < list.length; j++) {
-      if (normalizeUrl(list[j].url).replace(/\/+$/, "") === t2) return list[j];
-    }
-    return null;
-  }
-
   function getIconMap() {
     try {
       var m = JSON.parse(localStorage.getItem(ICON_MAP_KEY) || "{}");
@@ -296,29 +280,53 @@
     return normHostKey(h);
   }
 
-  function getHostIcon(hostOrUrl) {
-    var k = hostKeyOf(hostOrUrl);
-    if (!k) return "";
-    var map = getIconMap();
-    return map[k] || "";
+  // 捷径图标按「链接 + 名称」独立保存：同域名的不同捷径互不影响，移动分组后仍保留
+  var SC_ICON_PREFIX = "sc\u0001";
+
+  function keyUrl(url) {
+    var u = normalizeUrl(url);
+    if (!u) return "";
+    try {
+      var p = new URL(u);
+      var path = p.pathname.replace(/\/+$/, "");
+      return p.protocol + "//" + p.host.toLowerCase() + path + p.search + p.hash;
+    } catch (e) {
+      return u.replace(/\/+$/, "");
+    }
   }
 
-  function setHostIcon(hostOrUrl, icon) {
-    var k = hostKeyOf(hostOrUrl);
-    if (!k) return false;
-    var map = getIconMap();
-    if (icon) map[k] = icon;
-    else delete map[k];
-    return saveIconMap(map);
+  function shortcutIconKey(url, name) {
+    var u = keyUrl(url);
+    if (!u) return "";
+    return SC_ICON_PREFIX + u + "\u0002" + String(name || "").trim();
   }
 
-  function findIconFor(url, host) {
-    var h = host || hostFromUrl(url);
-    var icon = getHostIcon(h);
-    if (icon) return icon;
-    var sc = findShortcutByUrl(url);
-    if (sc && sc.icon) return sc.icon;
-    return "";
+  // 在数据里找到某条捷径：优先链接+名称精确匹配；链接唯一时容忍名称略有差异
+  function findShortcutForIcon(url, name) {
+    var store = getSiteStore();
+    var target = keyUrl(url);
+    if (!store || !Array.isArray(store.shortcutData) || !target) return null;
+    var nm = String(name || "").trim();
+    var hits = [];
+    for (var i = 0; i < store.shortcutData.length; i++) {
+      var g = store.shortcutData[i];
+      if (!g || !Array.isArray(g.shortcuts)) continue;
+      for (var j = 0; j < g.shortcuts.length; j++) {
+        var sc = g.shortcuts[j];
+        if (!sc) continue;
+        if (keyUrl(sc.url) !== target) continue;
+        if (nm && String(sc.name || "").trim() === nm) return sc;
+        hits.push(sc);
+      }
+    }
+    return hits.length === 1 ? hits[0] : null;
+  }
+
+  function findIconFor(url, name) {
+    var sc = findShortcutForIcon(url, name);
+    if (!sc) return "";
+    var k = shortcutIconKey(sc.url, sc.name);
+    return k ? (getIconMap()[k] || "") : "";
   }
 
   function deriveName(url) {
@@ -376,10 +384,7 @@
       if (!isModalOpen(m)) continue;
       var head = m.querySelector(".n-card-header__main");
       var title = head ? String(head.textContent || "").trim() : "";
-      var type = "";
-      if (SHORTCUT_TITLES.indexOf(title) >= 0) type = "shortcut";
-      else if (ENGINE_TITLES.indexOf(title) >= 0) type = "engine";
-      if (type) return { el: m, type: type, title: title };
+      if (SHORTCUT_TITLES.indexOf(title) >= 0) return { el: m, type: "shortcut", title: title };
     }
     return null;
   }
@@ -623,6 +628,13 @@
     }, true);
   }
 
+  var SHORTCUT_EDIT_TITLES = ["编辑捷径", "編輯捷徑", "Edit shortcut"];
+
+  function modalTitle(modal) {
+    var head = modal.querySelector(".n-card-header__main");
+    return head ? String(head.textContent || "").trim() : "";
+  }
+
   function enhanceShortcutModal(modal) {
     // 1) 隐藏 ID
     var idItem = formItemByLabels(modal, ID_LABELS);
@@ -650,6 +662,44 @@
     modal.__enavRefs = refs;
     bindIconField(field, modal, "shortcut");
 
+    function iconState() {
+      return modal.__enavIconState || (modal.__enavIconState = { dirty: false, auto: "", sig: "" });
+    }
+
+    // 编辑弹窗：记住被编辑捷径的原始图标键，改名/改链接/换图标时把图标一起迁移
+    function ensureOrigKey() {
+      if (modal.__enavOrigChecked) return;
+      var ur = urlInput.value.trim();
+      if (!ur) return;
+      modal.__enavOrigChecked = true;
+      if (SHORTCUT_EDIT_TITLES.indexOf(modalTitle(modal)) < 0) {
+        modal.__enavOrigKey = "";
+        return;
+      }
+      var sc = findShortcutForIcon(ur, nameInput.value.trim());
+      modal.__enavOrigKey = sc ? shortcutIconKey(sc.url, sc.name) : "";
+    }
+
+    // 图标预填：编辑已有捷径时显示它自己的图标；新增时仅当数据里已存在同链接同名的捷径才带出图标
+    function prefillIcon() {
+      ensureOrigKey();
+      var st = iconState();
+      var url = urlInput.value.trim();
+      var nm = nameInput.value.trim();
+      var sig = (modal.__enavOrigKey || "") + "\u0003" + keyUrl(url) + "\u0003" + nm;
+      if (st.sig === sig) return;
+      st.sig = sig;
+      if (st.dirty) return;
+      var found = "";
+      if (modal.__enavOrigKey) {
+        found = getIconMap()[modal.__enavOrigKey] || "";
+      } else if (url) {
+        found = findIconFor(url, nm);
+      }
+      setFieldIcon(field, found);
+      st.auto = found;
+    }
+
     // 3) URL 输入：自动填名称 & 预填已有图标
     if (!urlInput.__enavAutoBound) {
       urlInput.__enavAutoBound = true;
@@ -669,74 +719,51 @@
           setNativeValue(refsNow.nameInput, "");
           modal.__enavAutoName = "";
         }
-        // 图标预填
-        var host = hostFromUrl(url);
-        var st = modal.__enavIconState || (modal.__enavIconState = { host: null, auto: "" });
-        if (st.host !== host) {
-          st.host = host;
-          if (!st.dirty) {
-            var cur = fieldIconValue(refsNow.iconField);
-            if (cur && cur !== st.auto) { st.dirty = true; }
-            else {
-              var found = host ? findIconFor(url, host) : "";
-              setFieldIcon(refsNow.iconField, found);
-              st.auto = found;
-            }
-          }
-        }
+        prefillIcon();
       };
       urlInput.addEventListener("input", handler);
       urlInput.addEventListener("change", handler);
       urlInput.addEventListener("paste", function () { setTimeout(handler, 0); });
     }
-    // 首次扫描同步一次（编辑弹窗预填 URL 时不会触发 input 事件，需要主动预填图标）
-    if (!modal.__enavInitDone) {
-      modal.__enavInitDone = true;
-      var existingIcon = "";
-      var ur = urlInput.value.trim();
-      if (ur) {
-        existingIcon = findIconFor(ur, hostFromUrl(ur));
-        var ist = modal.__enavIconState || (modal.__enavIconState = { host: null, auto: "" });
-        ist.host = hostFromUrl(ur);
-        ist.auto = existingIcon;
-        setFieldIcon(field, existingIcon);
-      } else {
-        setFieldIcon(field, "");
-      }
-    } else if (urlInput.value.trim() && modal.__enavIconState && modal.__enavIconState.host === null) {
-      // 弹窗打开时 URL 稍后才由 Vue 填充
-      var u2 = urlInput.value.trim();
-      var h2 = hostFromUrl(u2);
-      var st2 = modal.__enavIconState;
-      st2.host = h2;
-      if (!st2.dirty) {
-        var found2 = findIconFor(u2, h2);
-        st2.auto = found2;
-        setFieldIcon(field, found2);
-      }
-    }
+    // 首次扫描 / Vue 稍后回填 URL 时同步预填图标
+    prefillIcon();
 
-    // 4) 保存后写入图标字段
+    // 4) 保存后写入图标
     bindPositiveAction(modal, {
       name: "shortcut",
       capture: function () {
         var r = modal.__enavRefs;
-        return { url: r ? r.urlInput.value.trim() : "", icon: r ? fieldIconValue(r.iconField) : "" };
+        return {
+          url: r ? r.urlInput.value.trim() : "",
+          name: r ? r.nameInput.value.trim() : "",
+          icon: r ? fieldIconValue(r.iconField) : "",
+          origKey: modal.__enavOrigKey || ""
+        };
       },
       commit: function (p) {
         if (!p || !p.url) return;
-        var sc = findShortcutByUrl(p.url);
-        if (!sc) return;
-        commitShortcutIcon(sc.url, p.icon || "");
+        var sc = findShortcutForIcon(p.url, p.name);
+        var key = shortcutIconKey(sc ? sc.url : p.url, sc ? sc.name : p.name);
+        if (key) commitShortcutIcon(key, p.icon || "", p.origKey || "");
       }
     });
   }
 
-  function commitShortcutIcon(url, icon) {
-    if (!url) return;
-    if (setHostIcon(url, icon || "")) {
-      schedule();
+  function commitShortcutIcon(key, icon, origKey) {
+    if (!key) return;
+    var map = getIconMap();
+    var changed = false;
+    if (icon) {
+      if (map[key] !== icon) { map[key] = icon; changed = true; }
+    } else if (Object.prototype.hasOwnProperty.call(map, key)) {
+      delete map[key];
+      changed = true;
     }
+    if (origKey && origKey !== key && Object.prototype.hasOwnProperty.call(map, origKey)) {
+      delete map[origKey];
+      changed = true;
+    }
+    if (changed && saveIconMap(map)) schedule();
   }
 
   /* ---------------- 自定义搜索引擎弹窗增强 ---------------- */
@@ -765,96 +792,100 @@
     return "https://favicon.im/" + host + "?larger=true";
   }
 
-  // 当前启用的自定义引擎图标（自定义图标优先，否则网站 favicon）
-  function effectiveEngineIcon() {
-    return activeCustomEngineIcon();
-  }
-
-  function saveEngineIcon(icon) {
-    try {
-      if (icon) localStorage.setItem(ENGINE_ICON_KEY, icon);
-      else localStorage.removeItem(ENGINE_ICON_KEY);
-    } catch (e) {
-      toast("error", "图标保存失败：浏览器存储空间不足");
-    }
-    schedule();
-  }
-
-  function enhanceEngineModal(modal) {
-    var urlItem = formItemByLabels(modal, ENGINE_URL_LABELS);
-    if (!urlItem) {
-      // 不同语言兜底：第一个表单项
-      urlItem = modal.querySelector(".n-form-item");
-    }
-    if (!urlItem) return;
-    var urlInput = inputOf(urlItem);
-    var field = modal.querySelector(".enav-icon-form-item");
-    if (!field) {
-      field = buildIconField("engine");
-      urlItem.parentNode.insertBefore(field, urlItem.nextSibling);
-    }
-    bindIconField(field, modal, "engine");
-    var r = iconInputs(field);
-
-    // 未填自定义图标时，预览框自动显示该搜索引擎网站的默认图标
-    function previewAuto() {
-      if (fieldIconValue(field)) return;
-      var u = urlInput ? urlInput.value.trim() : "";
-      var auto = defaultEngineIconFrom(u) || defaultEngineIconFrom(getEngineUrl());
-      updatePreview(field, auto);
-    }
-    if (urlInput && !urlInput.__enavEngBound) {
-      urlInput.__enavEngBound = true;
-      var onUrl = function () { previewAuto(); };
-      urlInput.addEventListener("input", onUrl);
-      urlInput.addEventListener("change", onUrl);
-    }
-    if (r.clear && !r.clear.__enavEngBound) {
-      r.clear.__enavEngBound = true;
-      r.clear.addEventListener("click", function () { setTimeout(previewAuto, 0); });
-    }
-    if (!modal.__enavEngineInit) {
-      modal.__enavEngineInit = true;
-      setFieldIcon(field, getStoredEngineIcon());
-    }
-    previewAuto();
-
-    bindPositiveAction(modal, {
-      name: "engine",
-      capture: function () { return { icon: fieldIconValue(field) }; },
-      commit: function (p) {
-        if (!p) return;
-        saveEngineIcon(p.icon || "");
-      }
-    });
-  }
-
   /* ---------------- 图标渲染 ---------------- */
 
-  function findIconForDomTile(tile, img) {
+  function findGroupByName(name) {
+    var store = getSiteStore();
+    if (!store || !Array.isArray(store.shortcutData) || !name) return null;
+    for (var i = 0; i < store.shortcutData.length; i++) {
+      var g = store.shortcutData[i];
+      if (g && String(g.name || "").trim() === name) return g;
+    }
+    return null;
+  }
+
+  function tileGroupName(tile) {
+    var fv = tile.closest ? tile.closest("#enav-folder-view") : null;
+    if (fv) {
+      var title = fv.querySelector(".efv-title");
+      if (!title) return "";
+      var spans = title.querySelectorAll("span");
+      for (var i = spans.length - 1; i >= 0; i--) {
+        if (spans[i].classList && spans[i].classList.contains("efv-folder-ico")) continue;
+        var t = String(spans[i].textContent || "").trim();
+        if (t) return t;
+      }
+      return String(title.textContent || "").trim();
+    }
+    var sg = tile.closest ? tile.closest(".shortcut-group") : null;
+    if (sg) {
+      var strong = sg.querySelector(".group-meta strong");
+      if (strong) return String(strong.textContent || "").trim();
+    }
+    return "";
+  }
+
+  // 把 DOM 里的捷径卡片对应回数据里的那条捷径（同名捷径也能按分组 / 位置区分）
+  function resolveTileShortcut(tile, img) {
     var nameEl = tile.querySelector(".name, .efv-name");
     var name = nameEl ? String(nameEl.textContent || "").trim() : "";
     var srcHost = hostFromSrc(img.getAttribute("src") || img.src || "");
-    var list = allShortcuts();
-    var host = "";
-    var i, s;
-    // 优先用名称在数据里找到对应捷径，拿到准确主机名
-    if (name) {
-      for (i = 0; i < list.length; i++) {
-        if (list[i].name === name) {
-          var h0 = hostFromUrl(list[i].url);
-          if (!srcHost || hostMatches(srcHost, list[i].url)) { host = h0; break; }
-          if (!host) host = h0;
+    var grp = findGroupByName(tileGroupName(tile));
+    if (grp && Array.isArray(grp.shortcuts) && grp.shortcuts.length) {
+      var sc = null;
+      var inFolder = !!(tile.closest && tile.closest("#enav-folder-view"));
+      if (inFolder && tile.dataset && tile.dataset.idx !== undefined) {
+        var idx = parseInt(tile.dataset.idx, 10);
+        if (idx >= 0 && grp.shortcuts[idx] && String(grp.shortcuts[idx].name || "").trim() === name) {
+          sc = grp.shortcuts[idx];
+        }
+      } else {
+        var grid = tile.parentElement;
+        var tiles = [];
+        if (grid) {
+          for (var i = 0; i < grid.children.length; i++) {
+            var ch = grid.children[i];
+            if (ch.classList && ch.classList.contains("shortcut-item") && !ch.classList.contains("add-card")) tiles.push(ch);
+          }
+        }
+        var pos = tiles.indexOf(tile);
+        if (pos >= 0 && grp.shortcuts[pos] && String(grp.shortcuts[pos].name || "").trim() === name) {
+          sc = grp.shortcuts[pos];
+        }
+      }
+      if (sc) return sc;
+      // 组内兜底：同名只有一条时直接命中；多条时再看图标主机
+      var byName = [];
+      for (var k = 0; k < grp.shortcuts.length; k++) {
+        var cs = grp.shortcuts[k];
+        if (cs && String(cs.name || "").trim() === name) byName.push(cs);
+      }
+      if (byName.length === 1) return byName[0];
+      if (byName.length > 1) {
+        for (var m = 0; m < byName.length; m++) {
+          if (srcHost && hostMatches(srcHost, byName[m].url)) return byName[m];
         }
       }
     }
-    if (!host) host = srcHost;
-    var icon = getHostIcon(host);
-    if (!icon && name) {
-      for (i = 0; i < list.length; i++) {
-        s = list[i];
-        if (s.name === name && s.icon) { icon = s.icon; break; }
-      }
+    // 全局兜底
+    var all = allShortcuts();
+    var hit = null;
+    for (var a = 0; a < all.length; a++) {
+      if (String(all[a].name || "").trim() !== name) continue;
+      if (srcHost && hostMatches(srcHost, all[a].url)) return all[a];
+      if (!hit) hit = all[a];
+    }
+    return hit;
+  }
+
+  function findIconForDomTile(tile, img) {
+    var sc = resolveTileShortcut(tile, img);
+    var srcHost = hostFromSrc(img.getAttribute("src") || img.src || "");
+    var host = sc ? hostFromUrl(sc.url) : srcHost;
+    var icon = "";
+    if (sc) {
+      var k = shortcutIconKey(sc.url, sc.name);
+      if (k) icon = getIconMap()[k] || "";
     }
     return { icon: icon, host: host || srcHost };
   }
@@ -947,7 +978,7 @@
   }
 
   function applyEngineIcons() {
-    var icon = effectiveEngineIcon();
+    var icon = activeCustomEngineIcon();
     // 搜索框当前引擎图标（仅当当前选中「自定义」类引擎时替换）
     var boxIcon = document.querySelector("#main .search-input .engine");
     if (boxIcon) {
@@ -1244,6 +1275,29 @@
     if (restore && restore !== wrap.lastElementChild) wrap.appendChild(restore);
   }
 
+  function clearStoredCustomUrl() {
+    var st = getSetStore();
+    try { if (st) st.customEngineUrl = ""; } catch (e) {}
+    try {
+      var ls = JSON.parse(localStorage.getItem("setData") || "null");
+      if (ls && ls.customEngineUrl) {
+        ls.customEngineUrl = "";
+        localStorage.setItem("setData", JSON.stringify(ls));
+      }
+    } catch (e) {}
+  }
+
+  function nextFallbackAfterCustomDelete() {
+    var fb = firstVisibleBuiltinKey("");
+    if (fb) return { engine: fb, unhide: "" };
+    var list = loadCustomEngines();
+    if (list.length) return { custom: list[0].url };
+    // 内置引擎已全部隐藏且没有其它自定义引擎：取消隐藏一个内置引擎，避免没有任何可用引擎
+    var hidden = getHiddenEngines();
+    var unhide = hidden.indexOf("google") >= 0 ? "google" : (hidden[0] || "google");
+    return { engine: unhide, unhide: unhide };
+  }
+
   function deleteCustomEntry(id) {
     var list = loadCustomEngines();
     var idx = -1;
@@ -1251,13 +1305,27 @@
     if (idx < 0) return;
     var ent = list[idx];
     var st = getSetStore();
-    var wasActive = !!(st && st.searchEngine === "custom" && normalizeEngineUrl(st.customEngineUrl || "") === normalizeEngineUrl(ent.url));
+    var entUrl = normalizeEngineUrl(ent.url);
+    var curUrl = st ? normalizeEngineUrl(st.customEngineUrl || "") : "";
+    var wasActive = !!(st && st.searchEngine === "custom" && curUrl === entUrl);
+    var wasStoredUrl = !!curUrl && curUrl === entUrl;
     list.splice(idx, 1);
     if (!saveCustomEngines(list)) return;
     if (wasActive) {
-      var fb = firstVisibleBuiltinKey("");
-      if (fb) switchToEngine(fb);
-      else if (list.length) activateCustomEngine(list[0].url);
+      var next = nextFallbackAfterCustomDelete();
+      if (next.custom) {
+        activateCustomEngine(next.custom);
+      } else if (next.engine) {
+        if (next.unhide) {
+          var hidden = getHiddenEngines().filter(function (k) { return k !== next.unhide; });
+          saveHiddenEngines(hidden);
+        }
+        // 清掉旧地址，避免下次刷新时被 migrateCustomEngine 当成旧配置重新迁移回来
+        clearStoredCustomUrl();
+        switchToEngine(next.engine);
+      }
+    } else if (wasStoredUrl) {
+      clearStoredCustomUrl();
     }
     if (mgrEditId === id) {
       mgrEditId = "";
@@ -1786,11 +1854,6 @@
     pushHiddenEnginesToStore(list);
   }
 
-  // 所有内置引擎的 key（按界面顺序）
-  function builtinEngineKeys() {
-    return BUILTIN_KEYS.slice();
-  }
-
   function applyEngineList() {
     var grids = document.querySelectorAll(".all-engine:not(.enav-ce-grid)");
     if (!grids.length) return;
@@ -1807,15 +1870,15 @@
         if (key === "customConfig") continue;
         if (key === "custom") {
           // 旧版单个「自定义」入口隐藏，改由「我的搜索引擎」列表替代
-          if (el.dataset.enavOriginalCustom !== "1") {
-            el.dataset.enavOriginalCustom = "1";
+          el.dataset.enavOriginalCustom = "1";
+          if (el.style.getPropertyValue("display") !== "none" || el.style.getPropertyPriority("display") !== "important") {
             el.style.setProperty("display", "none", "important");
           }
           continue;
         }
         if (hidden.indexOf(key) >= 0) {
-          if (el.dataset.enavHidden !== "1") {
-            el.dataset.enavHidden = "1";
+          el.dataset.enavHidden = "1";
+          if (el.style.getPropertyValue("display") !== "none" || el.style.getPropertyPriority("display") !== "important") {
             el.style.setProperty("display", "none", "important");
           }
         } else if (el.dataset.enavHidden === "1") {
@@ -1846,6 +1909,20 @@
       } else if (restore) {
         restore.remove();
       }
+    }
+  }
+
+  // 当前使用的内置引擎被隐藏（例如从云端同步了其他设备的删除记录）时，切到第一个可用引擎
+  function enforceVisibleActiveEngine() {
+    var hidden = getHiddenEngines();
+    if (!hidden.length) return;
+    var st = getSetStore();
+    if (!st || !st.searchEngine || hidden.indexOf(st.searchEngine) < 0) return;
+    var fb = firstVisibleBuiltinKey("");
+    if (fb) switchToEngine(fb);
+    else {
+      var customList = loadCustomEngines();
+      if (customList.length) activateCustomEngine(customList[0].url);
     }
   }
 
@@ -1893,6 +1970,37 @@
     }
   }, true);
 
+  /* ---------------- 设置面板清理：隐藏因站点固定视觉/布局而失效的选项 ---------------- */
+
+  var HIDDEN_SETTING_GROUPS = ["主题与壁纸", "主題與桌布", "Theme & Wallpaper", "时间", "時間", "Time"];
+  var HIDDEN_SETTING_ROWS = ["自动收缩", "自動收縮", "Auto collapse"];
+
+  function applySettingsCleanup() {
+    var boxes = document.querySelectorAll(".n-scrollbar-content");
+    for (var c = 0; c < boxes.length; c++) {
+      var box = boxes[c];
+      if (!box.querySelector(".set-item")) continue;
+      var children = box.children;
+      var inHiddenGroup = false;
+      for (var i = 0; i < children.length; i++) {
+        var el = children[i];
+        if (el.tagName === "H6") {
+          var title = String(el.textContent || "").trim();
+          inHiddenGroup = HIDDEN_SETTING_GROUPS.indexOf(title) >= 0;
+          if (inHiddenGroup) el.classList.add("enav-hidden-setting");
+        } else if (el.classList && el.classList.contains("set-item")) {
+          if (inHiddenGroup) {
+            el.classList.add("enav-hidden-setting");
+            continue;
+          }
+          var first = el.querySelector("span");
+          var label = first ? String(first.textContent || "").trim() : "";
+          if (HIDDEN_SETTING_ROWS.indexOf(label) >= 0) el.classList.add("enav-hidden-setting");
+        }
+      }
+    }
+  }
+
   /* ---------------- 扫描循环 ---------------- */
 
   var scanTimer = null;
@@ -1907,26 +2015,49 @@
   function scan() {
     pullSyncState();
     var mod = getOpenModal();
-    if (mod) {
-      if (mod.type === "shortcut") enhanceShortcutModal(mod.el);
-      else if (mod.type === "engine") enhanceEngineModal(mod.el);
-    }
+    if (mod && mod.type === "shortcut") enhanceShortcutModal(mod.el);
     applyShortcutIcons();
     applyEngineIcons();
     applyEngineList();
+    enforceVisibleActiveEngine();
     applyCustomEngines();
+    applySettingsCleanup();
   }
 
+  // 旧数据迁移：过去图标按主机名保存在 enavCustomIcons（或直接存在捷径的 icon 字段），
+  // 现在统一迁移到「链接 + 名称」的逐捷径键下，同域名的不同捷径随后可各自设置独立图标。
   function migrateLegacyIcons() {
     try {
-      var list = allShortcuts();
       var map = getIconMap();
       var changed = false;
-      for (var i = 0; i < list.length; i++) {
-        var s = list[i];
-        if (s && s.icon) {
-          var k = hostKeyOf(s.url);
-          if (k && !map[k]) { map[k] = s.icon; changed = true; }
+      var legacyKeys = [];
+      Object.keys(map).forEach(function (k) {
+        if (k.indexOf(SC_ICON_PREFIX) !== 0) legacyKeys.push(k);
+      });
+      if (legacyKeys.length) {
+        var list = allShortcuts();
+        for (var li = 0; li < legacyKeys.length; li++) {
+          var oldKey = legacyKeys[li];
+          var icon = map[oldKey];
+          delete map[oldKey];
+          changed = true;
+          if (typeof icon !== "string" || !icon) continue;
+          var host = normHostKey(oldKey);
+          for (var i = 0; i < list.length; i++) {
+            var s = list[i];
+            if (!s) continue;
+            if (hostKeyOf(s.url) !== host) continue;
+            var nk = shortcutIconKey(s.url, s.name);
+            if (nk && !map[nk]) map[nk] = icon;
+          }
+        }
+      }
+      var all = allShortcuts();
+      for (var j = 0; j < all.length; j++) {
+        var sc = all[j];
+        if (sc && sc.icon) {
+          var k2 = shortcutIconKey(sc.url, sc.name);
+          if (k2 && !map[k2]) { map[k2] = sc.icon; changed = true; }
         }
       }
       if (changed) saveIconMap(map);
