@@ -38,6 +38,11 @@
   var lastAttemptAt = 0;
   var lastError = "";
   var lastErrorToken = "";
+  var verifiedGistKey = "";
+  var gistCheckInFlight = false;
+  var gistFailKey = "";
+  var gistFailAt = 0;
+  var GIST_RETRY_MS = 60000;
 
   /* ---------------- 基础工具 ---------------- */
 
@@ -260,6 +265,66 @@
     });
   }
 
+  /* 已保存的 Gist ID 可能因以下原因失效：Gist 被删除、换了 Token（换了账号/权限）。
+   * 此时主程序的上传/下载只会报 404，且 Gist ID 输入框已被隐藏无法清空。
+   * 这里在启动和 Token/Gist ID 变化时轻量校验一次：确认 404 就清掉旧关联，
+   * 交给下面的「仅凭 Token」流程重新查找或创建 Gist。 */
+  function clearStoredGist(setStore) {
+    try { setStore.autoSync = false; } catch (e) {}
+    try { setStore.gistId = ""; } catch (e) {}
+    try { setStore.hasSynced = false; } catch (e) {}
+    try {
+      var ls = JSON.parse(localStorage.getItem("setData") || "null");
+      if (ls) {
+        delete ls.gistId;
+        ls.hasSynced = false;
+        ls.autoSync = false;
+        localStorage.setItem("setData", JSON.stringify(ls));
+      }
+    } catch (e) {}
+    // 让后续仅 Token 流程立即重新解析（不沿用旧的尝试计数）
+    verifiedGistKey = "";
+    triedToken = "";
+    attemptCount = 0;
+    pendingToken = "";
+  }
+
+  function maybeVerifyGist(setStore, token, gistId) {
+    var key = token + "|" + gistId;
+    if (verifiedGistKey === key || gistCheckInFlight) return;
+    var now = Date.now();
+    if (gistFailKey === key && now - gistFailAt < GIST_RETRY_MS) return;
+    gistCheckInFlight = true;
+    fetch(API + "/gists/" + encodeURIComponent(gistId), {
+      method: "GET",
+      headers: authHeaders(token, false),
+      cache: "no-store"
+    }).then(function (r) {
+      if (r.ok) {
+        verifiedGistKey = key;
+        gistFailKey = "";
+        return;
+      }
+      if (r.status === 404 || r.status === 410) {
+        var cur = getStore("setData");
+        if (!cur || !isSameToken(cur, token) || String(cur.gistId || "").trim() !== gistId) return;
+        clearStoredGist(cur);
+        lastError = "";
+        lastErrorToken = "";
+        toast("info", "原云端 Gist 已不存在（可能被删除或换了 Token），正在重新关联云端…", 4000);
+        return;
+      }
+      // 401/403/网络异常：保留现有配置，稍后重试
+      gistFailKey = key;
+      gistFailAt = Date.now();
+    }, function () {
+      gistFailKey = key;
+      gistFailAt = Date.now();
+    }).then(function () {
+      gistCheckInFlight = false;
+    });
+  }
+
   /* ---------------- 核心流程：仅凭 Token 完成配置 ---------------- */
 
   function isSameToken(setStore, token) {
@@ -443,6 +508,7 @@
 
     if (setStore.gistId) {
       maybeHandleIntentPush(setStore, siteStore, token);
+      maybeVerifyGist(setStore, token, String(setStore.gistId).trim());
       return;
     }
     if (resolving) return;
