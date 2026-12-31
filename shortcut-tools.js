@@ -6,7 +6,8 @@
  * 3. 支持为每个捷径自定义图标（图片链接 / 上传本地图片，自动压缩为 64px），
  *    图标保存在捷径对象的 icon 字段中，随 siteData 一起本地持久化与云同步；
  * 4. 自定义搜索引擎也支持设置图标：未自定义时自动使用该搜索引擎网站的默认图标（favicon），
- *    自定义图标保存在 localStorage。
+ *    自定义图标保存在 localStorage；
+ * 5. 搜索引擎下拉列表支持删除不需要的引擎（悬停显示 ×，可一键恢复）。
  */
 (function () {
   "use strict";
@@ -15,6 +16,7 @@
 
   var ENGINE_ICON_KEY = "enavCustomEngineIcon";
   var ICON_MAP_KEY = "enavCustomIcons";
+  var HIDDEN_ENGINES_KEY = "enavHiddenEngines";
 
   var SHORTCUT_TITLES = ["添加捷径", "编辑捷径", "新增捷徑", "編輯捷徑", "Add shortcut", "Edit shortcut"];
   var ENGINE_TITLES = ["自定义搜索引擎", "自訂搜尋引擎", "Custom search engine"];
@@ -23,7 +25,9 @@
   var URL_LABELS = ["站点链接", "站點連結", "URL"];
   var ENGINE_URL_LABELS = ["搜索引擎地址", "搜尋引擎網址", "Search engine URL"];
   var CANCEL_TEXTS = ["取消", "Cancel"];
-  var CUSTOM_ENGINE_LABELS = ["自定义", "自定义配置", "自訂", "自訂配置", "Custom", "Custom config"];
+  var CUSTOM_ENGINE_LABELS = ["自定义", "自定义配置", "自訂", "自訂配置", "Custom", "Custom settings", "Custom config"];
+  var CUSTOM_ONLY_LABELS = ["自定义", "自訂", "Custom"];
+  var CUSTOM_CONFIG_LABELS = ["自定义配置", "自訂配置", "Custom settings", "Custom config"];
 
   var SITE_NAMES = {
     "baidu.com": "百度", "pan.baidu.com": "百度网盘", "tieba.baidu.com": "百度贴吧", "fanyi.baidu.com": "百度翻译",
@@ -86,7 +90,15 @@
     ".enav-custom-icon{object-fit:contain !important;border-radius:7px !important}",
     ".enav-engine-icon{width:1em;height:1em;object-fit:contain;display:inline-block;border-radius:3px;vertical-align:middle}",
     "#main .search-input .engine > .enav-engine-icon{width:20px;height:20px}",
-    ".engine > .enav-engine-icon{flex:none;margin-right:6px}"
+    ".engine > .enav-engine-icon{flex:none;margin-right:6px}",
+    ".engine.enav-engine-manageable{position:relative}",
+    ".enav-engine-del{position:absolute;top:2px;right:2px;width:18px;height:18px;padding:0;margin:0;border:none;border-radius:50%;background:rgba(120,60,70,.85);color:#fff;font-size:13px;line-height:18px;text-align:center;cursor:pointer;opacity:0;transition:opacity .12s;z-index:3;box-shadow:0 1px 4px rgba(0,0,0,.35)}",
+    ".all-engine:hover .enav-engine-del{opacity:.5}",
+    ".engine.enav-engine-manageable:hover .enav-engine-del,.enav-engine-del:focus{opacity:1}",
+    ".enav-engine-del:hover{background:rgba(200,60,70,.95);opacity:1}",
+    ".enav-engine-restore{margin-top:10px;padding:6px 8px;border-radius:6px;border:1px dashed rgba(160,180,220,.35);color:#b9c7e0;font-size:12px;line-height:1.5;text-align:center;cursor:pointer;user-select:none}",
+    ".enav-engine-restore:hover{background:rgba(80,100,140,.28);color:#eef3fb}",
+    "@media (hover:none){.enav-engine-del{opacity:.7}}"
   ].join("\n");
 
   function injectCss() {
@@ -899,6 +911,174 @@
     }
   }
 
+  /* ---------------- 搜索引擎列表管理（删除 / 恢复） ---------------- */
+
+  function getSetStore() {
+    try {
+      var p = getPinia();
+      return p ? p._s.get("setData") : null;
+    } catch (e) { return null; }
+  }
+
+  function engineKeyOf(el) {
+    if (!el) return "";
+    var nameEl = el.querySelector(":scope > .name");
+    var txt = nameEl ? String(nameEl.textContent || "").trim() : "";
+    if (txt) {
+      if (CUSTOM_CONFIG_LABELS.indexOf(txt) >= 0) return "customConfig";
+      if (CUSTOM_ONLY_LABELS.indexOf(txt) >= 0) return "custom";
+    }
+    var use = el.querySelector(":scope > svg use");
+    if (!use) return "";
+    var href = use.getAttribute("xlink:href") || use.getAttribute("href") || "";
+    var m = /#icon-([a-z0-9-]+)/i.exec(href);
+    return m ? m[1].toLowerCase() : "";
+  }
+
+  function getHiddenEngines() {
+    try {
+      var a = JSON.parse(localStorage.getItem(HIDDEN_ENGINES_KEY) || "[]");
+      if (!Array.isArray(a)) return [];
+      var out = [];
+      for (var i = 0; i < a.length; i++) {
+        if (typeof a[i] === "string" && a[i] && out.indexOf(a[i]) < 0) out.push(a[i]);
+      }
+      return out;
+    } catch (e) { return []; }
+  }
+
+  function saveHiddenEngines(list) {
+    try {
+      if (!list || !list.length) localStorage.removeItem(HIDDEN_ENGINES_KEY);
+      else localStorage.setItem(HIDDEN_ENGINES_KEY, JSON.stringify(list));
+    } catch (e) {}
+  }
+
+  // 列表里所有内置引擎的 key（按界面顺序，不含自定义/自定义配置）
+  function builtinEngineKeys() {
+    var keys = [];
+    var els = document.querySelectorAll(".all-engine > .engine");
+    for (var i = 0; i < els.length; i++) {
+      var k = engineKeyOf(els[i]);
+      if (k && k !== "custom" && k !== "customConfig" && keys.indexOf(k) < 0) keys.push(k);
+    }
+    return keys;
+  }
+
+  function applyEngineList() {
+    var grids = document.querySelectorAll(".all-engine");
+    if (!grids.length) return;
+    var hidden = getHiddenEngines();
+    for (var g = 0; g < grids.length; g++) {
+      var grid = grids[g];
+      var items = grid.children;
+      for (var i = 0; i < items.length; i++) {
+        var el = items[i];
+        if (!el.classList || !el.classList.contains("engine")) continue;
+        if (!el.querySelector(":scope > .name")) continue;
+        var key = engineKeyOf(el);
+        if (!key) continue;
+        if (key === "customConfig") continue;
+        if (hidden.indexOf(key) >= 0) {
+          if (el.dataset.enavHidden !== "1") {
+            el.dataset.enavHidden = "1";
+            el.style.setProperty("display", "none", "important");
+          }
+        } else if (el.dataset.enavHidden === "1") {
+          delete el.dataset.enavHidden;
+          el.style.removeProperty("display");
+        }
+        el.classList.add("enav-engine-manageable");
+        if (!el.querySelector(":scope > .enav-engine-del")) {
+          var btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "enav-engine-del";
+          btn.title = "从列表删除此搜索引擎";
+          btn.setAttribute("aria-label", "删除此搜索引擎");
+          btn.textContent = "×";
+          el.appendChild(btn);
+        }
+      }
+      var wrap = grid.parentElement;
+      if (!wrap) continue;
+      var restore = wrap.querySelector(":scope > .enav-engine-restore");
+      if (hidden.length) {
+        if (!restore) {
+          restore = document.createElement("div");
+          restore.className = "enav-engine-restore";
+          wrap.appendChild(restore);
+        }
+        restore.textContent = "已删除 " + hidden.length + " 个搜索引擎，点此恢复全部";
+      } else if (restore) {
+        restore.remove();
+      }
+    }
+  }
+
+  function clearCustomEngine() {
+    var st = getSetStore();
+    var fallback = "google";
+    try {
+      var hidden = getHiddenEngines();
+      var all = builtinEngineKeys();
+      for (var i = 0; i < all.length; i++) {
+        if (hidden.indexOf(all[i]) < 0) { fallback = all[i]; break; }
+      }
+    } catch (e) {}
+    try {
+      if (st) {
+        st.customEngineUrl = "";
+        if (st.searchEngine === "custom") {
+          if (typeof st.setSearchEngine === "function") st.setSearchEngine(fallback);
+          else st.searchEngine = fallback;
+        }
+      }
+    } catch (e) {}
+    try { localStorage.removeItem(ENGINE_ICON_KEY); } catch (e) {}
+    try {
+      var raw = JSON.parse(localStorage.getItem("setData") || "null");
+      if (raw) {
+        raw.customEngineUrl = "";
+        if (raw.searchEngine === "custom") raw.searchEngine = fallback;
+        localStorage.setItem("setData", JSON.stringify(raw));
+      }
+    } catch (e) {}
+    schedule();
+  }
+
+  function deleteEngineItem(el) {
+    var key = engineKeyOf(el);
+    if (!key || key === "customConfig") return;
+    var nameEl = el.querySelector(":scope > .name");
+    var label = nameEl ? String(nameEl.textContent || "").trim() : key;
+    if (key === "custom") {
+      clearCustomEngine();
+      toast("success", "已清除自定义搜索引擎");
+      return;
+    }
+    var hidden = getHiddenEngines();
+    if (hidden.indexOf(key) < 0) hidden.push(key);
+    var all = builtinEngineKeys();
+    var remaining = [];
+    for (var i = 0; i < all.length; i++) {
+      if (all[i] !== key && hidden.indexOf(all[i]) < 0) remaining.push(all[i]);
+    }
+    if (!remaining.length) {
+      toast("error", "至少需要保留一个搜索引擎");
+      return;
+    }
+    saveHiddenEngines(hidden);
+    var st = getSetStore();
+    try {
+      if (st && st.searchEngine === key) {
+        if (typeof st.setSearchEngine === "function") st.setSearchEngine(remaining[0]);
+        else st.searchEngine = remaining[0];
+      }
+    } catch (e) {}
+    toast("success", "已从列表删除「" + label + "」");
+    schedule();
+  }
+
   /* ---------------- 全局错误兜底（自定义图标加载失败时回退默认） ---------------- */
 
   document.addEventListener("error", function (e) {
@@ -934,6 +1114,7 @@
     }
     applyShortcutIcons();
     applyEngineIcons();
+    applyEngineList();
   }
 
   function migrateLegacyIcons() {
@@ -962,7 +1143,31 @@
       attributes: true,
       attributeFilter: ["src", "class", "style", "value"]
     });
-    document.addEventListener("click", function () { schedule(); }, true);
+    document.addEventListener("click", function (e) {
+      var t = e.target;
+      if (t && t.closest) {
+        var del = t.closest(".enav-engine-del");
+        if (del) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          var item = del.closest(".engine");
+          if (item) deleteEngineItem(item);
+          return;
+        }
+        var res = t.closest(".enav-engine-restore");
+        if (res) {
+          e.preventDefault();
+          e.stopPropagation();
+          if (e.stopImmediatePropagation) e.stopImmediatePropagation();
+          saveHiddenEngines([]);
+          toast("success", "已恢复全部搜索引擎");
+          schedule();
+          return;
+        }
+      }
+      schedule();
+    }, true);
     document.addEventListener("keydown", function () { schedule(); }, true);
     setInterval(scan, 900);
     schedule();
